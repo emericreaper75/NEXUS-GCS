@@ -1,0 +1,27 @@
+# NEXUS-GCS Git Ignore Rules
+
+# Python build and virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Arduino build artifacts
+build/
+*.hex
+*.elf
+*.o
+
+# IDEs & System files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local AI session/memory cache logs and agent rules
+.ai/
+.agents/
+
+# Local logs and temporary serial telemetry records
+*.log

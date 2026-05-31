@@ -1,0 +1,1892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CanSat GCS — Ground Control Software</title>
+<meta name="description" content="Professional aerospace-grade Ground Control Software for CanSat mission monitoring, telemetry, GPS tracking, and mission control.">
+<!-- CDN Libraries -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════════════════════════
+   CANSAT GCS — MASTER STYLESHEET
+   Aerospace dark theme per Section 13 specification
+═══════════════════════════════════════════════════════════════ */
+:root {
+  --bg:         #0a0e1a;
+  --panel-bg:   #0f1729;
+  --panel-border:#1e3a5f;
+  --accent:     #00d4ff;
+  --nominal:    #00ff88;
+  --warning:    #ffaa00;
+  --fault:      #ff3333;
+  --text-pri:   #e0f0ff;
+  --text-sec:   #7090aa;
+  --critical-bg:#1a0a0a;
+  --critical-border:#ff4400;
+  --font-mono:  'Share Tech Mono', 'Courier New', monospace;
+  --font-sans:  'Roboto', Arial, sans-serif;
+  --gap-sm:     8px;
+  --gap-md:     12px;
+  --gap-lg:     16px;
+  --gap-xl:     24px;
+  --radius:     6px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{font-size:14px;scroll-behavior:smooth;}
+body{
+  background:var(--bg);
+  color:var(--text-pri);
+  font-family:var(--font-sans);
+  min-height:100vh;
+  overflow-x:hidden;
+}
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar{width:6px;height:6px;}
+::-webkit-scrollbar-track{background:var(--panel-bg);}
+::-webkit-scrollbar-thumb{background:var(--panel-border);border-radius:3px;}
+
+/* ── ANIMATIONS ── */
+@keyframes fault-pulse{
+  0%,100%{opacity:1;text-shadow:0 0 12px var(--fault);}
+  50%{opacity:0.4;text-shadow:none;}
+}
+@keyframes blink-border{
+  0%,100%{box-shadow:0 0 0 2px var(--fault);}
+  50%{box-shadow:0 0 8px 2px var(--fault),0 0 20px 4px rgba(255,51,51,0.3);}
+}
+@keyframes status-glow{
+  0%,100%{box-shadow:0 0 4px currentColor;}
+  50%{box-shadow:0 0 12px currentColor,0 0 20px currentColor;}
+}
+@keyframes slide-in{from{opacity:0;transform:translateY(-8px);}to{opacity:1;transform:none;}}
+
+/* ── TOP CONTROL BAR ── */
+#top-bar{
+  position:fixed;top:0;left:0;right:0;z-index:1000;
+  background:linear-gradient(180deg,#060c1a 0%,#0a0e1a 100%);
+  border-bottom:2px solid var(--accent);
+  padding:0 var(--gap-lg);
+  height:64px;
+  display:flex;align-items:center;gap:var(--gap-md);
+  box-shadow:0 2px 20px rgba(0,212,255,0.15);
+}
+#logo-area{
+  display:flex;align-items:center;gap:10px;
+  min-width:160px;flex-shrink:0;
+}
+#logo-area .logo-icon{
+  width:36px;height:36px;
+  background:linear-gradient(135deg,var(--accent),#0066aa);
+  border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--font-mono);font-size:12px;font-weight:bold;color:#fff;
+  box-shadow:0 0 12px rgba(0,212,255,0.5);
+  flex-shrink:0;
+}
+#logo-area .logo-text{font-size:1rem;font-weight:700;color:var(--accent);letter-spacing:2px;}
+#logo-area .logo-sub{font-size:0.65rem;color:var(--text-sec);letter-spacing:1px;}
+.bar-divider{width:1px;height:40px;background:var(--panel-border);flex-shrink:0;}
+.ctrl-group{display:flex;align-items:center;gap:var(--gap-sm);flex-shrink:0;}
+.btn{
+  padding:6px 12px;border:1px solid var(--panel-border);
+  background:rgba(30,58,95,0.4);color:var(--text-pri);
+  font-family:var(--font-mono);font-size:0.75rem;letter-spacing:1px;
+  border-radius:var(--radius);cursor:pointer;
+  transition:all 0.2s ease;white-space:nowrap;
+  text-transform:uppercase;
+}
+.btn:hover{background:rgba(0,212,255,0.15);border-color:var(--accent);color:var(--accent);transform:translateY(-1px);}
+.btn:active{transform:translateY(0);}
+.btn.btn-start{border-color:var(--nominal);color:var(--nominal);}
+.btn.btn-start:hover,.btn.btn-start.active{background:rgba(0,255,136,0.15);box-shadow:0 0 12px rgba(0,255,136,0.3);}
+.btn.btn-start.active{animation:status-glow 2s ease infinite;color:var(--nominal);}
+.btn.btn-stop{border-color:var(--fault);color:var(--fault);}
+.btn.btn-stop:hover{background:rgba(255,51,51,0.15);}
+.btn.btn-export{border-color:var(--warning);color:var(--warning);}
+.btn.btn-export:hover{background:rgba(255,170,0,0.15);}
+.btn.btn-sync{border-color:#aa88ff;color:#aa88ff;}
+.btn.btn-reset{border-color:var(--fault);color:var(--fault);}
+select.ctrl-select{
+  padding:5px 8px;background:rgba(15,23,41,0.9);color:var(--text-pri);
+  border:1px solid var(--panel-border);border-radius:var(--radius);
+  font-family:var(--font-mono);font-size:0.72rem;cursor:pointer;
+}
+select.ctrl-select:focus{outline:none;border-color:var(--accent);}
+.ctrl-label{font-size:0.65rem;color:var(--text-sec);text-transform:uppercase;letter-spacing:1px;}
+#mission-clock-area{
+  margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;
+  flex-shrink:0;
+}
+#clock-display{font-family:var(--font-mono);font-size:1.1rem;color:var(--accent);letter-spacing:3px;}
+#clock-label{font-size:0.6rem;color:var(--text-sec);letter-spacing:1px;}
+
+/* ── MAIN PAGE LAYOUT ── */
+#main-content{
+  margin-top:64px;
+  padding:var(--gap-md);
+  display:grid;
+  grid-template-columns:1fr 1fr 1fr;
+  grid-template-rows:auto;
+  gap:var(--gap-md);
+}
+/* Row 1: Mission Control | Telemetry (Container) | Telemetry (Payload) */
+/* Row 2: Error Codes (full width) */
+/* Row 3: Graphs (full width, 5 cols) */
+/* Row 4: Map | Orientation | Video */
+#section-mission-control{grid-column:1;grid-row:1;}
+#section-telemetry-container{grid-column:2;grid-row:1;}
+#section-telemetry-payload{grid-column:3;grid-row:1;}
+#section-error-codes{grid-column:1/-1;grid-row:2;}
+#section-graphs{grid-column:1/-1;grid-row:3;}
+#section-map{grid-column:1;grid-row:4;}
+#section-orientation{grid-column:2;grid-row:4;}
+#section-video{grid-column:3;grid-row:4;}
+
+/* ── PANEL BASE ── */
+.panel{
+  background:var(--panel-bg);
+  border:1px solid var(--panel-border);
+  border-radius:var(--radius);
+  padding:var(--gap-lg);
+  display:flex;flex-direction:column;gap:var(--gap-md);
+}
+.panel-title{
+  font-family:var(--font-sans);font-size:0.7rem;font-weight:700;
+  color:var(--accent);letter-spacing:2px;text-transform:uppercase;
+  padding-bottom:var(--gap-sm);
+  border-bottom:1px solid var(--panel-border);
+  display:flex;align-items:center;gap:6px;
+}
+.panel-title::before{
+  content:'';display:inline-block;width:8px;height:8px;
+  background:var(--accent);border-radius:50%;
+  box-shadow:0 0 6px var(--accent);
+}
+
+/* ── MISSION CONTROL PANEL ── */
+#section-mission-control{
+  background:var(--critical-bg);
+  border:2px solid var(--critical-border);
+  border-radius:var(--radius);
+  padding:var(--gap-lg);
+  display:flex;flex-direction:column;gap:var(--gap-md);
+  box-shadow:0 0 20px rgba(255,68,0,0.1);
+}
+#section-mission-control .panel-title{
+  color:var(--warning);
+  border-bottom-color:rgba(255,68,0,0.3);
+}
+#section-mission-control .panel-title::before{background:var(--warning);box-shadow:0 0 6px var(--warning);}
+.mission-cmd-grid{display:flex;flex-direction:column;gap:var(--gap-sm);}
+.cmd-btn{
+  padding:10px 14px;width:100%;
+  border:2px solid;border-radius:var(--radius);
+  font-family:var(--font-mono);font-size:0.78rem;font-weight:bold;
+  letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;
+  transition:all 0.2s ease;text-align:left;
+  display:flex;align-items:center;gap:8px;
+}
+.cmd-btn::before{content:'▶';font-size:0.65rem;}
+.cmd-btn-sep{background:rgba(255,170,0,0.1);border-color:var(--warning);color:var(--warning);}
+.cmd-btn-sep:hover{background:rgba(255,170,0,0.2);box-shadow:0 0 16px rgba(255,170,0,0.3);}
+.cmd-btn-chute{background:rgba(255,51,51,0.1);border-color:var(--fault);color:var(--fault);}
+.cmd-btn-chute:hover{background:rgba(255,51,51,0.2);box-shadow:0 0 16px rgba(255,51,51,0.3);}
+.cmd-btn-redundant{background:rgba(0,212,255,0.1);border-color:var(--accent);color:var(--accent);}
+.cmd-btn-redundant:hover{background:rgba(0,212,255,0.2);box-shadow:0 0 16px rgba(0,212,255,0.3);}
+#cmd-status-panel{
+  background:rgba(0,0,0,0.3);border:1px solid rgba(255,68,0,0.2);
+  border-radius:var(--radius);padding:var(--gap-sm) var(--gap-md);
+  font-family:var(--font-mono);font-size:0.7rem;
+  display:flex;flex-direction:column;gap:4px;
+}
+.cmd-status-row{display:flex;justify-content:space-between;align-items:center;}
+.cmd-status-label{color:var(--text-sec);}
+.cmd-status-val{font-weight:bold;}
+.status-pending{color:var(--warning);}
+.status-sent{color:var(--nominal);}
+.status-timeout{color:var(--fault);}
+
+/* ── TELEMETRY DISPLAY ── */
+.telem-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:var(--gap-sm);
+}
+.telem-field{
+  display:flex;flex-direction:column;gap:2px;
+  padding:var(--gap-sm);
+  background:rgba(0,0,0,0.2);border-radius:4px;
+  border-left:2px solid var(--panel-border);
+  transition:border-color 0.3s;
+}
+.telem-field:hover{border-left-color:var(--accent);}
+.telem-label{font-size:0.62rem;color:var(--text-sec);letter-spacing:1px;text-transform:uppercase;}
+.telem-value{font-family:var(--font-mono);font-size:0.9rem;color:var(--text-pri);font-weight:bold;}
+.telem-unit{font-size:0.6rem;color:var(--text-sec);}
+.telem-value.nominal{color:var(--nominal);}
+.telem-value.warning{color:var(--warning);}
+.telem-value.fault{color:var(--fault);}
+
+/* ── ERROR CODE SYSTEM ── */
+#section-error-codes{
+  background:var(--panel-bg);
+  border:1px solid var(--panel-border);
+  border-radius:var(--radius);
+  padding:var(--gap-lg);
+  display:flex;align-items:center;gap:var(--gap-xl);
+  flex-wrap:wrap;
+}
+#error-code-display{
+  display:flex;align-items:center;gap:var(--gap-md);
+}
+.error-code-label{font-size:0.7rem;color:var(--text-sec);letter-spacing:2px;text-transform:uppercase;}
+#error-digits{display:flex;gap:var(--gap-md);}
+.error-digit{
+  font-family:var(--font-mono);font-size:2.4rem;font-weight:bold;
+  width:56px;height:56px;
+  display:flex;align-items:center;justify-content:center;
+  border-radius:var(--radius);
+  border:2px solid;
+  transition:all 0.3s ease;
+  position:relative;
+}
+.error-digit.nominal{
+  color:var(--nominal);border-color:rgba(0,255,136,0.4);
+  background:rgba(0,255,136,0.05);
+  text-shadow:0 0 8px var(--nominal);
+}
+.error-digit.fault{
+  color:var(--fault);border-color:var(--fault);
+  background:rgba(255,51,51,0.1);
+  animation:fault-pulse 0.4s ease infinite,blink-border 0.8s ease infinite;
+}
+.digit-label{
+  position:absolute;bottom:-18px;font-size:0.55rem;color:var(--text-sec);
+  letter-spacing:0.5px;white-space:nowrap;
+}
+#error-status-text{flex:1;min-width:200px;}
+#error-msg{font-size:0.8rem;color:var(--text-pri);font-family:var(--font-mono);line-height:1.6;}
+.error-indicator{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:4px 10px;border-radius:3px;font-size:0.72rem;font-family:var(--font-mono);
+}
+.error-indicator.ok{background:rgba(0,255,136,0.1);color:var(--nominal);}
+.error-indicator.err{background:rgba(255,51,51,0.1);color:var(--fault);}
+#error-descriptions{
+  display:flex;gap:var(--gap-md);flex-wrap:wrap;
+  font-size:0.67rem;color:var(--text-sec);
+}
+.digit-desc{
+  display:flex;flex-direction:column;gap:2px;
+  padding:6px 10px;background:rgba(0,0,0,0.2);
+  border-radius:4px;border-top:2px solid var(--panel-border);min-width:120px;
+}
+.digit-desc span:first-child{font-weight:bold;color:var(--text-pri);font-size:0.68rem;}
+
+/* ── GRAPHS ── */
+#graphs-grid{
+  display:grid;
+  grid-template-columns:repeat(5,1fr);
+  gap:var(--gap-md);
+}
+.graph-card{
+  background:rgba(0,0,0,0.25);
+  border:1px solid var(--panel-border);
+  border-radius:var(--radius);padding:var(--gap-sm);
+  display:flex;flex-direction:column;gap:6px;
+}
+.graph-card-title{font-size:0.65rem;color:var(--accent);text-transform:uppercase;letter-spacing:1px;font-weight:700;}
+.graph-canvas-wrap{position:relative;height:160px;}
+
+/* ── MAP ── */
+#map-container{position:relative;height:340px;border-radius:var(--radius);overflow:hidden;}
+#tracking-map{width:100%;height:100%;}
+#gps-lost-overlay{
+  position:absolute;inset:0;
+  background:rgba(10,14,26,0.85);
+  display:flex;align-items:center;justify-content:center;
+  flex-direction:column;gap:10px;
+  font-family:var(--font-mono);
+  pointer-events:none;z-index:500;
+  display:none;
+}
+#gps-lost-overlay .gps-lost-text{
+  font-size:1.2rem;color:var(--fault);font-weight:bold;letter-spacing:3px;
+  animation:fault-pulse 0.8s ease infinite;
+}
+.map-controls{display:flex;gap:var(--gap-sm);align-items:center;flex-wrap:wrap;}
+.map-stat{font-family:var(--font-mono);font-size:0.7rem;color:var(--text-sec);}
+.map-stat span{color:var(--text-pri);}
+
+/* ── ORIENTATION ── */
+#orientation-container{display:flex;flex-direction:column;gap:var(--gap-md);}
+#threejs-canvas-wrap{
+  position:relative;height:180px;
+  background:#000;border-radius:var(--radius);overflow:hidden;
+  border:1px solid var(--panel-border);
+}
+#threejs-canvas{width:100%;height:100%;}
+#horizon-wrap{
+  display:flex;gap:var(--gap-md);align-items:center;
+}
+#artificial-horizon{
+  width:140px;height:140px;flex-shrink:0;
+  border-radius:50%;overflow:hidden;
+  border:2px solid var(--panel-border);
+  background:#0a0e1a;position:relative;
+}
+#rpy-readouts{
+  display:flex;flex-direction:column;gap:var(--gap-sm);flex:1;
+}
+.rpy-field{
+  display:flex;flex-direction:column;gap:2px;
+  padding:var(--gap-sm);background:rgba(0,0,0,0.2);
+  border-radius:4px;border-left:2px solid var(--accent);
+}
+.rpy-label{font-size:0.6rem;color:var(--text-sec);letter-spacing:1px;}
+.rpy-value{font-family:var(--font-mono);font-size:1.1rem;color:var(--accent);font-weight:bold;}
+
+/* ── VIDEO ── */
+#video-container{display:flex;flex-direction:column;gap:var(--gap-sm);}
+#video-controls{display:flex;gap:var(--gap-sm);align-items:center;flex-wrap:wrap;}
+#video-status{
+  display:inline-flex;align-items:center;gap:6px;
+  font-family:var(--font-mono);font-size:0.72rem;
+  padding:4px 10px;border-radius:3px;
+}
+#video-status.inactive{background:rgba(112,144,170,0.15);color:var(--text-sec);}
+#video-status.active{background:rgba(0,255,136,0.1);color:var(--nominal);}
+#video-status.error{background:rgba(255,51,51,0.1);color:var(--fault);}
+.video-dot{width:8px;height:8px;border-radius:50%;background:currentColor;}
+#live-video{
+  width:100%;height:220px;object-fit:cover;
+  border-radius:var(--radius);background:#000;
+  border:1px solid var(--panel-border);
+  display:block;
+}
+#video-placeholder{
+  width:100%;height:220px;
+  background:rgba(0,0,0,0.3);border:1px solid var(--panel-border);
+  border-radius:var(--radius);
+  display:flex;align-items:center;justify-content:center;
+  flex-direction:column;gap:8px;color:var(--text-sec);
+  font-family:var(--font-mono);font-size:0.75rem;
+}
+.video-icon{font-size:2rem;}
+
+/* ── MODAL / CONFIRMATION DIALOG ── */
+#modal-overlay{
+  position:fixed;inset:0;z-index:9999;
+  background:rgba(0,0,0,0.8);
+  display:flex;align-items:center;justify-content:center;
+  display:none;backdrop-filter:blur(4px);
+}
+#modal-overlay.visible{display:flex;animation:slide-in 0.2s ease;}
+.modal-box{
+  background:var(--panel-bg);
+  border:2px solid var(--critical-border);
+  border-radius:var(--radius);padding:var(--gap-xl);
+  max-width:440px;width:90%;
+  display:flex;flex-direction:column;gap:var(--gap-lg);
+  box-shadow:0 0 40px rgba(255,68,0,0.3);
+}
+.modal-title{font-size:1rem;font-weight:700;color:var(--fault);letter-spacing:2px;text-transform:uppercase;}
+.modal-body{font-size:0.82rem;color:var(--text-pri);line-height:1.7;}
+.modal-cmd{font-family:var(--font-mono);color:var(--warning);font-size:0.85rem;font-weight:bold;}
+.modal-btns{display:flex;gap:var(--gap-md);justify-content:flex-end;}
+.modal-btn-confirm{
+  padding:8px 20px;background:rgba(255,51,51,0.15);
+  border:2px solid var(--fault);color:var(--fault);
+  font-family:var(--font-mono);font-size:0.8rem;letter-spacing:1px;
+  border-radius:var(--radius);cursor:pointer;
+  transition:all 0.2s;
+}
+.modal-btn-confirm:hover{background:rgba(255,51,51,0.3);}
+.modal-btn-cancel{
+  padding:8px 20px;background:rgba(112,144,170,0.1);
+  border:1px solid var(--text-sec);color:var(--text-sec);
+  font-family:var(--font-mono);font-size:0.8rem;letter-spacing:1px;
+  border-radius:var(--radius);cursor:pointer;transition:all 0.2s;
+}
+.modal-btn-cancel:hover{border-color:var(--text-pri);color:var(--text-pri);}
+
+/* ── TOAST NOTIFICATIONS ── */
+#toast-container{
+  position:fixed;bottom:20px;right:20px;z-index:9998;
+  display:flex;flex-direction:column-reverse;gap:8px;
+}
+.toast{
+  padding:10px 16px;border-radius:var(--radius);
+  font-family:var(--font-mono);font-size:0.75rem;
+  border-left:3px solid;min-width:260px;
+  animation:slide-in 0.3s ease;
+  box-shadow:0 4px 20px rgba(0,0,0,0.5);
+}
+.toast.info{background:#0d1f35;border-color:var(--accent);color:var(--accent);}
+.toast.success{background:#0d2016;border-color:var(--nominal);color:var(--nominal);}
+.toast.warning{background:#221500;border-color:var(--warning);color:var(--warning);}
+.toast.error{background:#1a0a0a;border-color:var(--fault);color:var(--fault);}
+
+/* ── RESTORE BANNER ── */
+#restore-banner{
+  position:fixed;top:64px;left:0;right:0;z-index:990;
+  background:rgba(255,170,0,0.15);border-bottom:1px solid var(--warning);
+  padding:8px var(--gap-lg);
+  display:flex;align-items:center;gap:var(--gap-md);
+  font-size:0.78rem;color:var(--warning);font-family:var(--font-mono);
+  display:none;
+}
+#restore-banner.visible{display:flex;}
+
+/* ── CONNECTION STATUS PILL ── */
+#conn-status{
+  display:flex;align-items:center;gap:6px;
+  padding:4px 10px;border-radius:12px;
+  font-family:var(--font-mono);font-size:0.68rem;
+  border:1px solid var(--panel-border);
+  white-space:nowrap;
+}
+#conn-dot{width:8px;height:8px;border-radius:50%;background:var(--text-sec);transition:background 0.3s;}
+#conn-dot.connected{background:var(--nominal);box-shadow:0 0 6px var(--nominal);animation:status-glow 2s ease infinite;}
+#conn-dot.error{background:var(--fault);}
+
+@media(max-width:1200px){
+  #main-content{grid-template-columns:1fr 1fr;}
+  #section-telemetry-payload{grid-column:1;grid-row:2;}
+  #section-mission-control{grid-column:2;grid-row:2;}
+  #section-error-codes{grid-column:1/-1;grid-row:3;}
+  #section-graphs{grid-column:1/-1;grid-row:4;}
+  #section-map{grid-column:1;grid-row:5;}
+  #section-orientation{grid-column:2;grid-row:5;}
+  #section-video{grid-column:1/-1;grid-row:6;}
+  #graphs-grid{grid-template-columns:repeat(3,1fr);}
+}
+@media(max-width:800px){
+  #main-content{grid-template-columns:1fr;}
+  #graphs-grid{grid-template-columns:1fr 1fr;}
+  #section-mission-control,#section-telemetry-container,
+  #section-telemetry-payload,#section-map,
+  #section-orientation,#section-video{grid-column:1;}
+}
+</style>
+</head>
+<body>
+<!-- ═══ TOP CONTROL BAR ═══════════════════════════════════════════════════ -->
+<header id="top-bar" role="banner">
+  <div id="logo-area">
+    <div class="logo-icon">GCS</div>
+    <div>
+      <div class="logo-text">CANSAT GCS</div>
+      <div class="logo-sub">GROUND CONTROL SOFTWARE</div>
+    </div>
+  </div>
+  <div class="bar-divider"></div>
+  <div class="ctrl-group">
+    <div>
+      <div class="ctrl-label">Mode</div>
+      <select id="conn-mode-select" class="ctrl-select" aria-label="Connection mode">
+        <option value="serial">Web Serial</option>
+        <option value="websocket">WebSocket</option>
+      </select>
+    </div>
+    <div>
+      <div class="ctrl-label">Baud</div>
+      <select id="baud-select" class="ctrl-select" aria-label="Baud rate">
+        <option value="4800">4800</option>
+        <option value="9600" selected>9600</option>
+        <option value="19200">19200</option>
+        <option value="38400">38400</option>
+        <option value="115200">115200</option>
+      </select>
+    </div>
+    <div id="ws-url-group" style="display:none;">
+      <div class="ctrl-label">WS URL</div>
+      <input id="ws-url-input" type="text" value="ws://localhost:8080"
+        style="padding:5px 8px;background:rgba(15,23,41,0.9);color:var(--text-pri);
+               border:1px solid var(--panel-border);border-radius:6px;
+               font-family:var(--font-mono);font-size:0.7rem;width:160px;"
+        aria-label="WebSocket URL">
+    </div>
+  </div>
+  <div class="bar-divider"></div>
+  <div class="ctrl-group">
+    <button id="btn-start" class="btn btn-start" aria-label="Start telemetry">▶ START</button>
+    <button id="btn-stop" class="btn btn-stop" aria-label="Stop telemetry">■ STOP</button>
+    <div id="conn-status" aria-live="polite">
+      <div id="conn-dot"></div>
+      <span id="conn-text">OFFLINE</span>
+    </div>
+  </div>
+  <div class="bar-divider"></div>
+  <div class="ctrl-group">
+    <button id="btn-export-csv" class="btn btn-export" aria-label="Export CSV">⬇ CSV</button>
+    <button id="btn-export-graph" class="btn btn-export" aria-label="Export graphs">⬇ GRAPHS</button>
+    <button id="btn-sync-time" class="btn btn-sync" aria-label="Sync PC time">⏱ SYNC TIME</button>
+    <button id="btn-reset-packet" class="btn btn-reset" aria-label="Reset packets">↺ RESET</button>
+  </div>
+  <div class="bar-divider"></div>
+  <div id="mission-clock-area">
+    <div id="clock-display" aria-live="polite">T+00:00:00</div>
+    <div id="clock-label">MISSION ELAPSED</div>
+    <div id="pc-time-display" style="font-family:var(--font-mono);font-size:0.65rem;color:var(--text-sec);margin-top:2px;"></div>
+  </div>
+</header>
+
+<!-- ═══ RESTORE BANNER ═══════════════════════════════════════════════════ -->
+<div id="restore-banner" role="alert">
+  <span>⚠ Previous session data found in storage.</span>
+  <button id="btn-restore" class="btn" style="padding:3px 10px;font-size:0.68rem;">RESTORE</button>
+  <button id="btn-discard" class="btn btn-stop" style="padding:3px 10px;font-size:0.68rem;">DISCARD</button>
+</div>
+
+<!-- ═══ MAIN CONTENT GRID ════════════════════════════════════════════════ -->
+<main id="main-content">
+
+  <!-- ─── MISSION CONTROL PANEL ──────────────────────────────────────── -->
+  <section id="section-mission-control" aria-label="Mission Control">
+    <div class="panel-title" style="color:var(--warning);">
+      ⚠ MISSION CONTROL — CRITICAL COMMANDS
+    </div>
+    <div class="mission-cmd-grid">
+      <button id="btn-manual-sep" class="cmd-btn cmd-btn-sep" aria-label="Manual separation command">
+        MANUAL SEPARATION
+      </button>
+      <button id="btn-emergency-chute" class="cmd-btn cmd-btn-chute" aria-label="Emergency parachute deployment">
+        EMERGENCY PARACHUTE
+      </button>
+      <!-- CUSTOMIZABLE: Change CMD_REDUNDANT target in sendCommand() function -->
+      <button id="btn-redundant" class="cmd-btn cmd-btn-redundant" aria-label="Redundant activation command">
+        REDUNDANT ACTIVATION
+      </button>
+    </div>
+    <div id="cmd-status-panel">
+      <div class="cmd-status-row">
+        <span class="cmd-status-label">LAST CMD:</span>
+        <span id="cmd-last-name" class="cmd-status-val" style="color:var(--text-sec)">—</span>
+      </div>
+      <div class="cmd-status-row">
+        <span class="cmd-status-label">STATUS:</span>
+        <span id="cmd-status-val" class="cmd-status-val status-sent">READY</span>
+      </div>
+      <div class="cmd-status-row">
+        <span class="cmd-status-label">TIME:</span>
+        <span id="cmd-last-time" class="cmd-status-val" style="color:var(--text-sec)">—</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── CONTAINER TELEMETRY ────────────────────────────────────────── -->
+  <section id="section-telemetry-container" class="panel" aria-label="Container Telemetry">
+    <div class="panel-title">CONTAINER TELEMETRY</div>
+    <div class="telem-grid">
+      <div class="telem-field">
+        <div class="telem-label">Altitude</div>
+        <div class="telem-value" id="t-altitude">---</div>
+        <div class="telem-unit">meters (m)</div>
+      </div>
+      <div class="telem-field">
+        <div class="telem-label">Pressure</div>
+        <div class="telem-value" id="t-pressure">---</div>
+        <div class="telem-unit">hPa</div>
+      </div>
+      <div class="telem-field">
+        <div class="telem-label">Temperature</div>
+        <div class="telem-value" id="t-temperature">---</div>
+        <div class="telem-unit">°C</div>
+      </div>
+      <div class="telem-field">
+        <div class="telem-label">Descent Rate</div>
+        <div class="telem-value" id="t-descent-rate">---</div>
+        <div class="telem-unit">m/s</div>
+      </div>
+      <div class="telem-field">
+        <div class="telem-label">Battery</div>
+        <div class="telem-value" id="t-battery">---</div>
+        <div class="telem-unit">Volts (V)</div>
+      </div>
+      <div class="telem-field">
+        <div class="telem-label">GPS Latitude</div>
+        <div class="telem-value" id="t-gps-lat">---</div>
+        <div class="telem-unit">degrees</div>
+      </div>
+      <div class="telem-field">
+        <div class="telem-label">GPS Longitude</div>
+        <div class="telem-value" id="t-gps-lon">---</div>
+        <div class="telem-unit">degrees</div>
+      </div>
+      <div class="telem-field">
+        <div class="telem-label">GPS Altitude</div>
+        <div class="telem-value" id="t-gps-alt">---</div>
+        <div class="telem-unit">meters (m)</div>
+      </div>
+      <div class="telem-field">
+        <div class="telem-label">Packet Count</div>
+        <div class="telem-value" id="t-packet-count">---</div>
+        <div class="telem-unit">packets</div>
+      </div>
+      <div class="telem-field">
+        <div class="telem-label">Mission Time</div>
+        <div class="telem-value" id="t-mission-time">---</div>
+        <div class="telem-unit">seconds (s)</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── PAYLOAD TELEMETRY ──────────────────────────────────────────── -->
+  <section id="section-telemetry-payload" class="panel" aria-label="Payload Telemetry">
+    <div class="panel-title">PAYLOAD TELEMETRY</div>
+    <div class="telem-grid">
+      <div class="telem-field">
+        <div class="telem-label">Roll</div>
+        <div class="telem-value" id="t-roll">---</div>
+        <div class="telem-unit">degrees (°)</div>
+      </div>
+      <div class="telem-field">
+        <div class="telem-label">Pitch</div>
+        <div class="telem-value" id="t-pitch">---</div>
+        <div class="telem-unit">degrees (°)</div>
+      </div>
+      <div class="telem-field">
+        <div class="telem-label">Yaw</div>
+        <div class="telem-value" id="t-yaw">---</div>
+        <div class="telem-unit">degrees (°)</div>
+      </div>
+      <div class="telem-field">
+        <div class="telem-label">Separation Status</div>
+        <div class="telem-value" id="t-sep-status">---</div>
+        <div class="telem-unit">SEPARATED / NOT SEP</div>
+      </div>
+      <div class="telem-field">
+        <div class="telem-label">Parachute Status</div>
+        <div class="telem-value" id="t-chute-status">---</div>
+        <div class="telem-unit">INACTIVE / ACTIVE</div>
+      </div>
+      <div class="telem-field">
+        <div class="telem-label">Internal Temp</div>
+        <div class="telem-value" id="t-int-temp">---</div>
+        <div class="telem-unit">°C</div>
+      </div>
+      <div class="telem-field" style="grid-column:1/-1;">
+        <div class="telem-label">Signal Strength</div>
+        <div class="telem-value" id="t-signal">---</div>
+        <div class="telem-unit">dBm</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── ERROR CODE SYSTEM ─────────────────────────────────────────── -->
+  <section id="section-error-codes" aria-label="Error Code System" aria-live="polite">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:var(--gap-md);">
+      <div class="panel-title" style="border:none;padding:0;margin:0;">MISSION STATUS — ERROR CODE SYSTEM</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:var(--gap-xl);flex-wrap:wrap;">
+      <div id="error-code-display">
+        <div class="error-code-label" style="margin-bottom:8px;">FAULT CODE</div>
+        <div id="error-digits">
+          <div class="error-digit nominal" id="digit-1">
+            0<div class="digit-label">D1·DESCENT</div>
+          </div>
+          <div class="error-digit nominal" id="digit-2">
+            0<div class="digit-label">D2·GPS</div>
+          </div>
+          <div class="error-digit nominal" id="digit-3">
+            0<div class="digit-label">D3·SEPARATION</div>
+          </div>
+          <div class="error-digit nominal" id="digit-4">
+            0<div class="digit-label">D4·PARACHUTE</div>
+          </div>
+        </div>
+      </div>
+      <div id="error-status-text">
+        <div id="error-msg" style="margin-bottom:8px;">All systems nominal — No faults detected</div>
+        <div id="error-badges" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+      </div>
+      <div id="error-descriptions">
+        <div class="digit-desc">
+          <span>D1 — Descent Rate</span>
+          <span style="color:var(--text-sec)">0: 8–10 m/s (OK)</span>
+          <span style="color:var(--text-sec)">1: Outside range</span>
+        </div>
+        <div class="digit-desc">
+          <span>D2 — GPS</span>
+          <span style="color:var(--text-sec)">0: GPS valid</span>
+          <span style="color:var(--text-sec)">1: No GPS fix</span>
+        </div>
+        <div class="digit-desc">
+          <span>D3 — Separation</span>
+          <span style="color:var(--text-sec)">0: Separated</span>
+          <span style="color:var(--text-sec)">1: Not separated</span>
+        </div>
+        <div class="digit-desc">
+          <span>D4 — Parachute</span>
+          <span style="color:var(--text-sec)">0: Inactive</span>
+          <span style="color:var(--text-sec)">1: Activated</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── REAL-TIME GRAPHS ───────────────────────────────────────────── -->
+  <section id="section-graphs" class="panel" aria-label="Real-Time Graphs">
+    <div class="panel-title">REAL-TIME TELEMETRY GRAPHS</div>
+    <div id="graphs-grid">
+      <div class="graph-card">
+        <div class="graph-card-title">Altitude (m)</div>
+        <div class="graph-canvas-wrap"><canvas id="chart-altitude"></canvas></div>
+      </div>
+      <div class="graph-card">
+        <div class="graph-card-title">Pressure (hPa)</div>
+        <div class="graph-canvas-wrap"><canvas id="chart-pressure"></canvas></div>
+      </div>
+      <div class="graph-card">
+        <div class="graph-card-title">Temperature (°C)</div>
+        <div class="graph-canvas-wrap"><canvas id="chart-temperature"></canvas></div>
+      </div>
+      <div class="graph-card">
+        <div class="graph-card-title">Descent Rate (m/s)</div>
+        <div class="graph-canvas-wrap"><canvas id="chart-descent-rate"></canvas></div>
+      </div>
+      <div class="graph-card">
+        <div class="graph-card-title">Battery Voltage (V)</div>
+        <div class="graph-canvas-wrap"><canvas id="chart-battery"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── TRACKING MAP ───────────────────────────────────────────────── -->
+  <section id="section-map" class="panel" aria-label="GPS Tracking Map">
+    <div class="panel-title">GPS TRACKING MAP</div>
+    <div class="map-controls">
+      <button id="btn-clear-path" class="btn" style="font-size:0.68rem;padding:4px 10px;">
+        ✕ Clear Path
+      </button>
+      <div class="map-stat">Pts: <span id="map-point-count">0</span></div>
+      <div class="map-stat">Lat: <span id="map-lat-disp">—</span></div>
+      <div class="map-stat">Lon: <span id="map-lon-disp">—</span></div>
+    </div>
+    <div id="map-container">
+      <div id="tracking-map"></div>
+      <div id="gps-lost-overlay">
+        <div class="gps-lost-text">⚠ GPS SIGNAL LOST</div>
+        <div style="font-size:0.75rem;color:var(--text-sec);">No valid GPS fix — Error Code D2 = 1</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── ORIENTATION VISUALIZATION ─────────────────────────────────── -->
+  <section id="section-orientation" class="panel" aria-label="Orientation Visualization">
+    <div class="panel-title">ORIENTATION VISUALIZATION</div>
+    <div id="orientation-container">
+      <div id="threejs-canvas-wrap">
+        <canvas id="threejs-canvas" aria-label="3D orientation model"></canvas>
+      </div>
+      <div id="horizon-wrap">
+        <div>
+          <div style="font-size:0.62rem;color:var(--text-sec);margin-bottom:4px;text-align:center;letter-spacing:1px;">ARTIFICIAL HORIZON</div>
+          <canvas id="artificial-horizon" width="140" height="140" aria-label="Artificial horizon indicator"></canvas>
+        </div>
+        <div id="rpy-readouts">
+          <div class="rpy-field">
+            <div class="rpy-label">ROLL</div>
+            <div class="rpy-value" id="rpy-roll">0.0°</div>
+          </div>
+          <div class="rpy-field" style="border-left-color:var(--nominal);">
+            <div class="rpy-label">PITCH</div>
+            <div class="rpy-value" id="rpy-pitch" style="color:var(--nominal);">0.0°</div>
+          </div>
+          <div class="rpy-field" style="border-left-color:var(--warning);">
+            <div class="rpy-label">YAW</div>
+            <div class="rpy-value" id="rpy-yaw" style="color:var(--warning);">0.0°</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ─── LIVE VIDEO STREAM ──────────────────────────────────────────── -->
+  <section id="section-video" class="panel" aria-label="Live Video Stream">
+    <div class="panel-title">LIVE VIDEO STREAM</div>
+    <div id="video-container">
+      <div id="video-controls">
+        <select id="camera-select" class="ctrl-select" aria-label="Camera selection">
+          <option value="">-- Select Camera --</option>
+        </select>
+        <button id="btn-stream-start" class="btn" style="border-color:var(--nominal);color:var(--nominal);font-size:0.7rem;padding:4px 10px;">
+          ▶ START STREAM
+        </button>
+        <button id="btn-stream-stop" class="btn btn-stop" style="font-size:0.7rem;padding:4px 10px;">
+          ■ STOP
+        </button>
+        <div id="video-status" class="inactive">
+          <div class="video-dot"></div>
+          <span id="video-status-text">INACTIVE</span>
+        </div>
+      </div>
+      <div id="video-placeholder">
+        <div class="video-icon">📷</div>
+        <div>No camera stream active</div>
+        <div style="font-size:0.65rem;color:var(--text-sec);">Select a camera and press START STREAM</div>
+      </div>
+      <video id="live-video" autoplay muted playsinline style="display:none;" aria-label="Live camera feed"></video>
+    </div>
+  </section>
+
+</main>
+
+<!-- ═══ MODAL OVERLAY ════════════════════════════════════════════════════ -->
+<div id="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal-box">
+    <div class="modal-title" id="modal-title">⚠ CRITICAL COMMAND</div>
+    <div class="modal-body" id="modal-body">Confirm command execution?</div>
+    <div class="modal-btns">
+      <button class="modal-btn-cancel" id="modal-cancel">CANCEL</button>
+      <button class="modal-btn-confirm" id="modal-confirm">CONFIRM EXECUTE</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TOAST CONTAINER ══════════════════════════════════════════════════ -->
+<div id="toast-container" aria-live="polite" aria-atomic="false"></div>
+<script>
+'use strict';
+// ═══════════════════════════════════════════════════════════════════════════
+// CANSAT GCS — MAIN APPLICATION SCRIPT
+// ═══════════════════════════════════════════════════════════════════════════
+
+// ── CONSTANTS ───────────────────────────────────────────────────────────────
+const GRAPH_WINDOW = 100;          // Rolling window: last N data points
+const DESCENT_RATE_MIN = 8.0;      // Safe descent rate lower bound (m/s)
+const DESCENT_RATE_MAX = 10.0;     // Safe descent rate upper bound (m/s)
+const CMD_TIMEOUT_MS = 5000;       // Command ACK timeout (ms)
+const STORAGE_KEY = 'cansat_telem_log';
+const MAP_DEFAULT_LAT = 12.9716;
+const MAP_DEFAULT_LON = 77.5946;
+const MAP_DEFAULT_ZOOM = 14;
+
+// ── STATE ────────────────────────────────────────────────────────────────────
+let telemetryLog = [];             // In-memory telemetry log array
+let isStreaming = false;
+let serialPort = null;
+let serialReader = null;
+let wsConnection = null;
+let serialBuffer = '';
+let missionStartTime = null;       // Date.now() at mission start
+let clockInterval = null;
+let cmdTimeoutHandle = null;
+let currentRoll = 0, currentPitch = 0, currentYaw = 0;
+let emergencyChuteActive = false;
+let mediaStream = null;
+
+// ── CHART.JS INSTANCES ───────────────────────────────────────────────────────
+let charts = {};
+
+// ── LEAFLET MAP STATE ─────────────────────────────────────────────────────────
+let map, gpsMarker, gpsPath, gpsTrail = [];
+
+// ── THREE.JS STATE ────────────────────────────────────────────────────────────
+let threeRenderer, threeScene, threeCamera, cansatMesh;
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION: UTILITIES
+// ═══════════════════════════════════════════════════════════════════════════
+function showToast(msg, type = 'info', duration = 3500) {
+  const container = document.getElementById('toast-container');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  toast.textContent = msg;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transition = 'opacity 0.4s';
+    setTimeout(() => toast.remove(), 400);
+  }, duration);
+}
+
+function formatTimestamp(d = new Date()) {
+  return d.toISOString().replace('T', ' ').substring(0, 23);
+}
+
+function formatFileTimestamp(d = new Date()) {
+  return d.toISOString().replace(/[-:T]/g, '').substring(0, 15);
+}
+
+function pad2(n) { return String(n).padStart(2, '0'); }
+
+function formatElapsed(ms) {
+  const s = Math.floor(ms / 1000);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  return `T+${pad2(h)}:${pad2(m)}:${pad2(sec)}`;
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION: MISSION CLOCK
+// ═══════════════════════════════════════════════════════════════════════════
+function startClock() {
+  if (clockInterval) clearInterval(clockInterval);
+  if (!missionStartTime) missionStartTime = Date.now();
+  clockInterval = setInterval(updateClock, 1000);
+  updateClock();
+}
+
+function stopClock() {
+  if (clockInterval) { clearInterval(clockInterval); clockInterval = null; }
+}
+
+function updateClock() {
+  const elapsed = missionStartTime ? Date.now() - missionStartTime : 0;
+  document.getElementById('clock-display').textContent = formatElapsed(elapsed);
+  const now = new Date();
+  document.getElementById('pc-time-display').textContent =
+    `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())} LOCAL`;
+}
+
+function syncPcTime() {
+  missionStartTime = Date.now();
+  if (!clockInterval) startClock();
+  else updateClock();
+  showToast('Mission clock synced to PC time', 'success');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION: TELEMETRY PACKET PARSER
+// Format: $TEAM_ID,MISSION_TIME,PACKET_COUNT,ALTITUDE,PRESSURE,TEMP,
+//         DESCENT_RATE,BATTERY,GPS_LAT,GPS_LON,GPS_ALT,ROLL,PITCH,YAW,
+//         SEP_STATUS,CHUTE_STATUS,INT_TEMP,SIGNAL\n
+// ═══════════════════════════════════════════════════════════════════════════
+function parsePacket(rawLine) {
+  const line = rawLine.trim();
+  if (!line.startsWith('$')) {
+    console.warn('[GCS] Discarding malformed packet (no $):', line.substring(0, 40));
+    return null;
+  }
+  const parts = line.substring(1).split(',');
+  if (parts.length !== 18) {
+    console.warn('[GCS] Discarding malformed packet (wrong field count):', parts.length, line.substring(0, 40));
+    return null;
+  }
+  try {
+    return {
+      teamId:       parts[0],
+      missionTime:  parseFloat(parts[1]),
+      packetCount:  parseInt(parts[2]),
+      altitude:     parseFloat(parts[3]),
+      pressure:     parseFloat(parts[4]),
+      temp:         parseFloat(parts[5]),
+      descentRate:  parseFloat(parts[6]),
+      battery:      parseFloat(parts[7]),
+      gpsLat:       parseFloat(parts[8]),
+      gpsLon:       parseFloat(parts[9]),
+      gpsAlt:       parseFloat(parts[10]),
+      roll:         parseFloat(parts[11]),
+      pitch:        parseFloat(parts[12]),
+      yaw:          parseFloat(parts[13]),
+      sepStatus:    parseInt(parts[14]),
+      chuteStatus:  parseInt(parts[15]),
+      intTemp:      parseFloat(parts[16]),
+      signal:       parseInt(parts[17]),
+    };
+  } catch (e) {
+    console.error('[GCS] Parse error:', e, line);
+    return null;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION: PROCESS INCOMING PACKET
+// ═══════════════════════════════════════════════════════════════════════════
+function processPacket(rawLine) {
+  const parsed = parsePacket(rawLine);
+  if (!parsed) return;
+
+  // Log entry
+  const entry = {
+    raw: rawLine,
+    parsed,
+    browserTimestamp: new Date().toISOString(),
+  };
+  telemetryLog.push(entry);
+  persistToStorage();
+
+  // Update all UI sections
+  updateTelemDisplay(parsed);
+  updateGraphs(parsed);
+  updateErrorCodes(parsed);
+  updateMap(parsed);
+  updateOrientation(parsed);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION: TELEMETRY DISPLAY UPDATER
+// ═══════════════════════════════════════════════════════════════════════════
+function setText(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = val;
+}
+
+function updateTelemDisplay(p) {
+  setText('t-altitude',     p.altitude.toFixed(1));
+  setText('t-pressure',     p.pressure.toFixed(2));
+  setText('t-temperature',  p.temp.toFixed(2));
+  setText('t-descent-rate', p.descentRate.toFixed(2));
+  setText('t-battery',      p.battery.toFixed(3));
+  setText('t-gps-lat',      p.gpsLat.toFixed(6));
+  setText('t-gps-lon',      p.gpsLon.toFixed(6));
+  setText('t-gps-alt',      p.gpsAlt.toFixed(1));
+  setText('t-packet-count', p.packetCount);
+  setText('t-mission-time', p.missionTime.toFixed(2));
+  setText('t-roll',         p.roll.toFixed(2));
+  setText('t-pitch',        p.pitch.toFixed(2));
+  setText('t-yaw',          p.yaw.toFixed(2));
+
+  const sepEl = document.getElementById('t-sep-status');
+  if (sepEl) {
+    sepEl.textContent = p.sepStatus === 1 ? 'SEPARATED' : 'NOT SEPARATED';
+    sepEl.className = 'telem-value ' + (p.sepStatus === 1 ? 'nominal' : 'fault');
+  }
+  const chuteEl = document.getElementById('t-chute-status');
+  if (chuteEl) {
+    chuteEl.textContent = p.chuteStatus === 1 ? 'ACTIVE' : 'INACTIVE';
+    chuteEl.className = 'telem-value ' + (p.chuteStatus === 1 ? 'fault' : 'nominal');
+  }
+  setText('t-int-temp', p.intTemp.toFixed(2));
+  setText('t-signal',   p.signal);
+
+  // Color-code descent rate
+  const drEl = document.getElementById('t-descent-rate');
+  if (drEl) {
+    drEl.className = 'telem-value ' +
+      (p.descentRate >= DESCENT_RATE_MIN && p.descentRate <= DESCENT_RATE_MAX ? 'nominal' : 'fault');
+  }
+  const batEl = document.getElementById('t-battery');
+  if (batEl) batEl.className = 'telem-value ' + (p.battery < 3.5 ? 'warning' : 'nominal');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION: ERROR CODE SYSTEM
+// ═══════════════════════════════════════════════════════════════════════════
+function updateErrorCodes(p) {
+  const d1 = (p.descentRate < DESCENT_RATE_MIN || p.descentRate > DESCENT_RATE_MAX) ? 1 : 0;
+  const d2 = (p.gpsLat === 0.0 && p.gpsLon === 0.0) ? 1 : 0;
+  const d3 = (p.sepStatus === 0) ? 1 : 0;
+  const d4 = (p.chuteStatus === 1 || emergencyChuteActive) ? 1 : 0;
+
+  setDigit('digit-1', d1, 'DESCENT RATE ' + (d1 ? 'FAULT' : 'OK'));
+  setDigit('digit-2', d2, 'GPS ' + (d2 ? 'UNAVAILABLE' : 'VALID'));
+  setDigit('digit-3', d3, 'SEPARATION ' + (d3 ? 'FAILURE' : 'OK'));
+  setDigit('digit-4', d4, 'CHUTE ' + (d4 ? 'ACTIVE' : 'INACTIVE'));
+
+  // GPS lost overlay
+  document.getElementById('gps-lost-overlay').style.display = d2 ? 'flex' : 'none';
+
+  // Status message
+  const faults = [];
+  if (d1) faults.push('Descent rate outside safe range (8–10 m/s)');
+  if (d2) faults.push('GPS signal unavailable');
+  if (d3) faults.push('Payload separation failure');
+  if (d4) faults.push('Emergency parachute activated');
+
+  const msgEl = document.getElementById('error-msg');
+  msgEl.textContent = faults.length === 0
+    ? 'All systems nominal — No faults detected'
+    : 'FAULTS: ' + faults.join(' | ');
+
+  const badgesEl = document.getElementById('error-badges');
+  badgesEl.innerHTML = '';
+  [d1,d2,d3,d4].forEach((d, i) => {
+    const labels = ['D1:DESCENT','D2:GPS','D3:SEP','D4:CHUTE'];
+    const span = document.createElement('span');
+    span.className = `error-indicator ${d ? 'err' : 'ok'}`;
+    span.textContent = labels[i] + '=' + d;
+    badgesEl.appendChild(span);
+  });
+}
+
+function setDigit(id, val, title) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const label = el.querySelector('.digit-label');
+  el.className = 'error-digit ' + (val ? 'fault' : 'nominal');
+  el.childNodes[0].textContent = val;
+  if (label) el.appendChild(label);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION: CHART.JS GRAPHS
+// ═══════════════════════════════════════════════════════════════════════════
+const CHART_COLORS = {
+  altitude:    '#00d4ff',
+  pressure:    '#00ff88',
+  temperature: '#ffaa00',
+  descentRate: '#ff3333',
+  battery:     '#aa88ff',
+};
+
+function makeChartConfig(label, color, yLabel) {
+  return {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [{
+        label,
+        data: [],
+        borderColor: color,
+        backgroundColor: color + '22',
+        borderWidth: 2,
+        pointRadius: 0,
+        fill: true,
+        tension: 0.3,
+      }]
+    },
+    options: {
+      animation: false,
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { color: '#e0f0ff', font: { size: 11 } } },
+      },
+      scales: {
+        x: {
+          ticks: { color: '#7090aa', font: { size: 10 }, maxTicksLimit: 6 },
+          grid: { color: 'rgba(30,58,95,0.5)' },
+          title: { display: true, text: 'Mission Time (s)', color: '#7090aa', font: { size: 10 } }
+        },
+        y: {
+          ticks: { color: '#7090aa', font: { size: 10 } },
+          grid: { color: 'rgba(30,58,95,0.5)' },
+          title: { display: true, text: yLabel, color: '#7090aa', font: { size: 10 } }
+        }
+      }
+    }
+  };
+}
+
+function initCharts() {
+  Chart.defaults.color = '#e0f0ff';
+  Chart.defaults.backgroundColor = 'transparent';
+
+  charts.altitude    = new Chart(document.getElementById('chart-altitude'),    makeChartConfig('Altitude',     CHART_COLORS.altitude,    'm'));
+  charts.pressure    = new Chart(document.getElementById('chart-pressure'),    makeChartConfig('Pressure',     CHART_COLORS.pressure,    'hPa'));
+  charts.temperature = new Chart(document.getElementById('chart-temperature'), makeChartConfig('Temperature',  CHART_COLORS.temperature, '°C'));
+  charts.descentRate = new Chart(document.getElementById('chart-descent-rate'),makeChartConfig('Descent Rate', CHART_COLORS.descentRate, 'm/s'));
+  charts.battery     = new Chart(document.getElementById('chart-battery'),     makeChartConfig('Battery',      CHART_COLORS.battery,     'V'));
+}
+
+function pushToChart(chart, timeLabel, value) {
+  chart.data.labels.push(timeLabel);
+  chart.data.datasets[0].data.push(value);
+  if (chart.data.labels.length > GRAPH_WINDOW) {
+    chart.data.labels.shift();
+    chart.data.datasets[0].data.shift();
+  }
+  chart.update('none');
+}
+
+function updateGraphs(p) {
+  const t = p.missionTime.toFixed(1);
+  pushToChart(charts.altitude,    t, p.altitude);
+  pushToChart(charts.pressure,    t, p.pressure);
+  pushToChart(charts.temperature, t, p.temp);
+  pushToChart(charts.descentRate, t, p.descentRate);
+  pushToChart(charts.battery,     t, p.battery);
+}
+
+function resetCharts() {
+  Object.values(charts).forEach(c => {
+    c.data.labels = [];
+    c.data.datasets[0].data = [];
+    c.update('none');
+  });
+}
+
+function exportGraphs() {
+  const names = ['altitude','pressure','temperature','descent-rate','battery'];
+  const keys  = ['altitude','pressure','temperature','descentRate','battery'];
+  keys.forEach((key, i) => {
+    const img = charts[key].toBase64Image('image/png', 1.0);
+    const a = document.createElement('a');
+    a.href = img;
+    a.download = `graph_${names[i]}.png`;
+    a.click();
+  });
+  showToast('5 graph images exported', 'success');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION: LEAFLET MAP
+// ═══════════════════════════════════════════════════════════════════════════
+function initMap() {
+  map = L.map('tracking-map', { zoomControl: true }).setView([MAP_DEFAULT_LAT, MAP_DEFAULT_LON], MAP_DEFAULT_ZOOM);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors',
+    maxZoom: 19,
+  }).addTo(map);
+
+  const icon = L.divIcon({
+    className: '',
+    html: `<div style="width:14px;height:14px;background:var(--accent);border:2px solid #fff;border-radius:50%;box-shadow:0 0 8px var(--accent);"></div>`,
+    iconSize: [14, 14], iconAnchor: [7, 7],
+  });
+
+  gpsMarker = L.marker([MAP_DEFAULT_LAT, MAP_DEFAULT_LON], { icon })
+    .addTo(map)
+    .bindPopup('Waiting for GPS data...');
+
+  gpsPath = L.polyline([], { color: '#00d4ff', weight: 2, opacity: 0.8 }).addTo(map);
+}
+
+function updateMap(p) {
+  if (p.gpsLat === 0.0 && p.gpsLon === 0.0) return;
+
+  const latlng = [p.gpsLat, p.gpsLon];
+  gpsTrail.push(latlng);
+  gpsMarker.setLatLng(latlng);
+  gpsMarker.setPopupContent(`Lat: ${p.gpsLat.toFixed(6)}<br>Lon: ${p.gpsLon.toFixed(6)}<br>Alt: ${p.gpsAlt.toFixed(1)} m`);
+  gpsPath.setLatLngs(gpsTrail);
+  map.panTo(latlng);
+
+  document.getElementById('map-lat-disp').textContent = p.gpsLat.toFixed(5);
+  document.getElementById('map-lon-disp').textContent = p.gpsLon.toFixed(5);
+  document.getElementById('map-point-count').textContent = gpsTrail.length;
+}
+
+function clearMapPath() {
+  gpsTrail = [];
+  gpsPath.setLatLngs([]);
+  document.getElementById('map-point-count').textContent = '0';
+  showToast('Map trajectory cleared', 'info');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION: THREE.JS 3D ORIENTATION
+// ═══════════════════════════════════════════════════════════════════════════
+function initThreeJS() {
+  const canvas = document.getElementById('threejs-canvas');
+  const wrap = document.getElementById('threejs-canvas-wrap');
+  const w = wrap.clientWidth || 300;
+  const h = wrap.clientHeight || 180;
+
+  threeRenderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  threeRenderer.setSize(w, h);
+  threeRenderer.setPixelRatio(window.devicePixelRatio);
+  threeRenderer.setClearColor(0x000000, 1);
+
+  threeScene = new THREE.Scene();
+  threeCamera = new THREE.PerspectiveCamera(45, w / h, 0.1, 100);
+  threeCamera.position.set(0, 1.5, 4);
+  threeCamera.lookAt(0, 0, 0);
+
+  // Ambient + directional lighting
+  threeScene.add(new THREE.AmbientLight(0x334466, 0.8));
+  const dirLight = new THREE.DirectionalLight(0x00d4ff, 1.2);
+  dirLight.position.set(3, 5, 3);
+  threeScene.add(dirLight);
+  const dirLight2 = new THREE.DirectionalLight(0x00ff88, 0.4);
+  dirLight2.position.set(-3, -2, -3);
+  threeScene.add(dirLight2);
+
+  // CanSat body: cylinder (main body) + small box (payload)
+  const bodyGeo = new THREE.CylinderGeometry(0.4, 0.4, 1.6, 16);
+  const bodyMat = new THREE.MeshPhongMaterial({ color: 0x1e3a5f, emissive: 0x001122, shininess: 80 });
+  const body = new THREE.Mesh(bodyGeo, bodyMat);
+
+  const topGeo = new THREE.CylinderGeometry(0.38, 0.4, 0.15, 16);
+  const topMat = new THREE.MeshPhongMaterial({ color: 0x00d4ff, emissive: 0x003344, shininess: 120 });
+  const top = new THREE.Mesh(topGeo, topMat);
+  top.position.y = 0.875;
+
+  const antennaGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.6, 6);
+  const antennaMat = new THREE.MeshPhongMaterial({ color: 0x00ff88 });
+  const antenna = new THREE.Mesh(antennaGeo, antennaMat);
+  antenna.position.y = 1.275;
+
+  cansatMesh = new THREE.Group();
+  cansatMesh.add(body, top, antenna);
+  threeScene.add(cansatMesh);
+
+  // Grid helper
+  const grid = new THREE.GridHelper(4, 8, 0x1e3a5f, 0x0f1729);
+  grid.position.y = -1;
+  threeScene.add(grid);
+
+  (function animate() {
+    requestAnimationFrame(animate);
+    threeRenderer.render(threeScene, threeCamera);
+  })();
+}
+
+function updateOrientation(p) {
+  const toRad = Math.PI / 180;
+  currentRoll  = p.roll;
+  currentPitch = p.pitch;
+  currentYaw   = p.yaw;
+
+  if (cansatMesh) {
+    cansatMesh.rotation.x = p.pitch * toRad;
+    cansatMesh.rotation.y = p.yaw   * toRad;
+    cansatMesh.rotation.z = p.roll  * toRad;
+  }
+
+  document.getElementById('rpy-roll').textContent  = p.roll.toFixed(1) + '°';
+  document.getElementById('rpy-pitch').textContent = p.pitch.toFixed(1) + '°';
+  document.getElementById('rpy-yaw').textContent   = p.yaw.toFixed(1) + '°';
+
+  drawArtificialHorizon(p.roll, p.pitch);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION: ARTIFICIAL HORIZON (Canvas 2D)
+// ═══════════════════════════════════════════════════════════════════════════
+function drawArtificialHorizon(roll, pitch) {
+  const canvas = document.getElementById('artificial-horizon');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const cx = W / 2, cy = H / 2, r = W / 2 - 2;
+  const pitchOffset = (pitch / 90) * (H / 2);
+  const rollRad = (roll * Math.PI) / 180;
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+
+  // Clip to circle
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.clip();
+
+  // Apply roll rotation
+  ctx.translate(cx, cy);
+  ctx.rotate(rollRad);
+  ctx.translate(-cx, -cy);
+
+  // Sky
+  ctx.fillStyle = '#0a1a3a';
+  ctx.fillRect(0, 0, W, cy + pitchOffset);
+  // Ground
+  ctx.fillStyle = '#3a1a00';
+  ctx.fillRect(0, cy + pitchOffset, W, H);
+
+  // Horizon line
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, cy + pitchOffset);
+  ctx.lineTo(W, cy + pitchOffset);
+  ctx.stroke();
+
+  ctx.restore();
+
+  // Overlay: centre cross
+  ctx.strokeStyle = '#ffaa00';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(cx - 20, cy); ctx.lineTo(cx - 6, cy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx + 6, cy);  ctx.lineTo(cx + 20, cy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx, cy - 5);  ctx.lineTo(cx, cy + 5); ctx.stroke();
+
+  // Circle border
+  ctx.strokeStyle = '#1e3a5f';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+}
+</script>
+<script>
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION: WEB SERIAL API
+// ═══════════════════════════════════════════════════════════════════════════
+async function startSerial() {
+  if (!('serial' in navigator)) {
+    showToast('Web Serial API not available. Use Chrome/Edge on HTTPS or localhost.', 'error', 6000);
+    return;
+  }
+  try {
+    const baud = parseInt(document.getElementById('baud-select').value);
+    serialPort = await navigator.serial.requestPort();
+    await serialPort.open({ baudRate: baud });
+    isStreaming = true;
+    updateConnectionUI(true);
+    showToast(`Serial opened @ ${baud} baud`, 'success');
+    readSerialLoop();
+  } catch (e) {
+    console.error('[GCS] Serial open error:', e);
+    showToast('Serial connection failed: ' + e.message, 'error');
+  }
+}
+
+async function readSerialLoop() {
+  const decoder = new TextDecoder();
+  serialBuffer = '';
+  try {
+    while (serialPort && serialPort.readable && isStreaming) {
+      serialReader = serialPort.readable.getReader();
+      try {
+        while (true) {
+          const { value, done } = await serialReader.read();
+          if (done) break;
+          serialBuffer += decoder.decode(value, { stream: true });
+          let nl;
+          while ((nl = serialBuffer.indexOf('\n')) !== -1) {
+            const line = serialBuffer.substring(0, nl);
+            serialBuffer = serialBuffer.substring(nl + 1);
+            if (line.trim()) processPacket(line);
+          }
+        }
+      } finally {
+        serialReader.releaseLock();
+        serialReader = null;
+      }
+    }
+  } catch (e) {
+    if (isStreaming) {
+      console.error('[GCS] Serial read error:', e);
+      showToast('Serial disconnected: ' + e.message, 'error');
+      stopStreaming();
+    }
+  }
+}
+
+async function stopSerial() {
+  isStreaming = false;
+  try {
+    if (serialReader) { await serialReader.cancel(); serialReader = null; }
+    if (serialPort) { await serialPort.close(); serialPort = null; }
+  } catch (e) { console.warn('[GCS] Serial close:', e); }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION: WEBSOCKET
+// ═══════════════════════════════════════════════════════════════════════════
+function startWebSocket() {
+  const url = document.getElementById('ws-url-input').value.trim() || 'ws://localhost:8080';
+  try {
+    wsConnection = new WebSocket(url);
+    wsConnection.onopen = () => {
+      isStreaming = true;
+      updateConnectionUI(true);
+      showToast('WebSocket connected: ' + url, 'success');
+    };
+    wsConnection.onmessage = (e) => {
+      const lines = e.data.split('\n');
+      lines.forEach(l => { if (l.trim()) processPacket(l); });
+    };
+    wsConnection.onerror = (e) => {
+      showToast('WebSocket error — check URL and server', 'error');
+      stopStreaming();
+    };
+    wsConnection.onclose = () => {
+      if (isStreaming) {
+        showToast('WebSocket connection closed', 'warning');
+        stopStreaming();
+      }
+    };
+  } catch (e) {
+    showToast('WebSocket failed: ' + e.message, 'error');
+  }
+}
+
+function stopWebSocket() {
+  if (wsConnection) {
+    wsConnection.close();
+    wsConnection = null;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION: SEND COMMAND
+// ═══════════════════════════════════════════════════════════════════════════
+async function sendCommand(cmdString, displayName) {
+  const encoder = new TextEncoder();
+  updateCmdStatus(displayName, 'PENDING', 'status-pending');
+
+  if (cmdTimeoutHandle) clearTimeout(cmdTimeoutHandle);
+  cmdTimeoutHandle = setTimeout(() => {
+    updateCmdStatus(displayName, 'TIMEOUT', 'status-timeout');
+    showToast('Command timeout: no ACK received', 'error');
+  }, CMD_TIMEOUT_MS);
+
+  const mode = document.getElementById('conn-mode-select').value;
+  try {
+    if (mode === 'serial' && serialPort && serialPort.writable) {
+      const writer = serialPort.writable.getWriter();
+      await writer.write(encoder.encode(cmdString + '\n'));
+      writer.releaseLock();
+      updateCmdStatus(displayName, 'SENT', 'status-sent');
+      showToast('Command sent: ' + cmdString, 'success');
+    } else if (mode === 'websocket' && wsConnection && wsConnection.readyState === WebSocket.OPEN) {
+      wsConnection.send(cmdString + '\n');
+      updateCmdStatus(displayName, 'SENT', 'status-sent');
+      showToast('Command sent: ' + cmdString, 'success');
+    } else {
+      updateCmdStatus(displayName, 'NO CONNECTION', 'status-timeout');
+      showToast('No active connection to send command', 'error');
+      clearTimeout(cmdTimeoutHandle);
+    }
+  } catch (e) {
+    updateCmdStatus(displayName, 'FAILED', 'status-timeout');
+    showToast('Command failed: ' + e.message, 'error');
+    clearTimeout(cmdTimeoutHandle);
+  }
+}
+
+function updateCmdStatus(name, status, cls) {
+  const now = new Date();
+  const ts = `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
+  document.getElementById('cmd-last-name').textContent = name;
+  document.getElementById('cmd-last-time').textContent = ts;
+  const sv = document.getElementById('cmd-status-val');
+  sv.textContent = status;
+  sv.className = 'cmd-status-val ' + cls;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION: MODAL CONFIRMATION DIALOG
+// ═══════════════════════════════════════════════════════════════════════════
+function showModal(title, body, onConfirm) {
+  document.getElementById('modal-title').textContent = '⚠ ' + title;
+  document.getElementById('modal-body').innerHTML = body;
+  document.getElementById('modal-overlay').classList.add('visible');
+
+  const confirmBtn = document.getElementById('modal-confirm');
+  const cancelBtn  = document.getElementById('modal-cancel');
+
+  function cleanup() {
+    document.getElementById('modal-overlay').classList.remove('visible');
+    confirmBtn.replaceWith(confirmBtn.cloneNode(true));
+    cancelBtn.replaceWith(cancelBtn.cloneNode(true));
+    rebindModalCancel();
+  }
+  document.getElementById('modal-confirm').addEventListener('click', () => {
+    cleanup();
+    onConfirm();
+  }, { once: true });
+}
+
+function rebindModalCancel() {
+  document.getElementById('modal-cancel').addEventListener('click', () => {
+    document.getElementById('modal-overlay').classList.remove('visible');
+  }, { once: true });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION: STREAMING CONTROL
+// ═══════════════════════════════════════════════════════════════════════════
+function startStreaming() {
+  if (isStreaming) { showToast('Already streaming', 'warning'); return; }
+  if (!missionStartTime) missionStartTime = Date.now();
+  startClock();
+  const mode = document.getElementById('conn-mode-select').value;
+  if (mode === 'serial') startSerial();
+  else startWebSocket();
+}
+
+async function stopStreaming() {
+  isStreaming = false;
+  const mode = document.getElementById('conn-mode-select').value;
+  if (mode === 'serial') await stopSerial();
+  else stopWebSocket();
+  updateConnectionUI(false);
+  stopClock();
+  showToast('Telemetry stopped', 'info');
+}
+
+function updateConnectionUI(connected) {
+  const dot  = document.getElementById('conn-dot');
+  const text = document.getElementById('conn-text');
+  const btn  = document.getElementById('btn-start');
+  dot.className  = connected ? 'connected' : '';
+  text.textContent = connected ? 'ONLINE' : 'OFFLINE';
+  btn.classList.toggle('active', connected);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION: DATA EXPORT (CSV)
+// ═══════════════════════════════════════════════════════════════════════════
+function exportCSV() {
+  if (telemetryLog.length === 0) {
+    showToast('No telemetry data to export', 'warning');
+    return;
+  }
+  const header = 'TIMESTAMP,TEAM_ID,MISSION_TIME,PACKET_COUNT,ALTITUDE,PRESSURE,TEMP,DESCENT_RATE,BATTERY,GPS_LAT,GPS_LON,GPS_ALT,ROLL,PITCH,YAW,SEP_STATUS,CHUTE_STATUS,INT_TEMP,SIGNAL\n';
+  const rows = telemetryLog.map(e => {
+    const p = e.parsed;
+    return [
+      e.browserTimestamp, p.teamId, p.missionTime, p.packetCount,
+      p.altitude, p.pressure, p.temp, p.descentRate, p.battery,
+      p.gpsLat, p.gpsLon, p.gpsAlt, p.roll, p.pitch, p.yaw,
+      p.sepStatus, p.chuteStatus, p.intTemp, p.signal
+    ].join(',');
+  }).join('\n');
+
+  const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
+  const fn = `cansat_telemetry_${formatFileTimestamp()}.csv`;
+  downloadBlob(blob, fn);
+  showToast(`CSV exported: ${fn} (${telemetryLog.length} rows)`, 'success');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION: PACKET RESET
+// ═══════════════════════════════════════════════════════════════════════════
+function resetAll() {
+  telemetryLog = [];
+  localStorage.removeItem(STORAGE_KEY);
+  resetCharts();
+  clearMapPath();
+  emergencyChuteActive = false;
+
+  // Reset telemetry fields to ---
+  const ids = ['t-altitude','t-pressure','t-temperature','t-descent-rate',
+    't-battery','t-gps-lat','t-gps-lon','t-gps-alt','t-packet-count',
+    't-mission-time','t-roll','t-pitch','t-yaw','t-sep-status',
+    't-chute-status','t-int-temp','t-signal'];
+  ids.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.textContent = '---'; el.className = 'telem-value'; }
+  });
+
+  // Reset error codes
+  ['digit-1','digit-2','digit-3','digit-4'].forEach(id => setDigit(id, 0));
+  document.getElementById('error-msg').textContent = 'All systems nominal — No faults detected';
+  document.getElementById('error-badges').innerHTML = '';
+  document.getElementById('gps-lost-overlay').style.display = 'none';
+  document.getElementById('cmd-status-val').textContent = 'READY';
+  document.getElementById('cmd-last-name').textContent = '—';
+  document.getElementById('cmd-last-time').textContent = '—';
+
+  // Reset RPY
+  ['rpy-roll','rpy-pitch','rpy-yaw'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.textContent = '0.0°';
+  });
+  if (cansatMesh) { cansatMesh.rotation.set(0, 0, 0); }
+  drawArtificialHorizon(0, 0);
+
+  showToast('All data reset', 'info');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION: LOCAL STORAGE PERSISTENCE
+// ═══════════════════════════════════════════════════════════════════════════
+function persistToStorage() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(telemetryLog.slice(-500)));
+  } catch (e) { console.warn('[GCS] localStorage write failed:', e); }
+}
+
+function loadFromStorage() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    const data = JSON.parse(raw);
+    if (!Array.isArray(data) || data.length === 0) return false;
+    telemetryLog = data;
+    // Restore graphs from stored data
+    data.forEach(entry => {
+      if (entry.parsed) updateGraphs(entry.parsed);
+    });
+    return true;
+  } catch (e) {
+    console.warn('[GCS] localStorage read failed:', e);
+    return false;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION: LIVE VIDEO STREAM (MediaDevices API)
+// ═══════════════════════════════════════════════════════════════════════════
+async function enumerateCameras() {
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    const select = document.getElementById('camera-select');
+    const cameras = devices.filter(d => d.kind === 'videoinput');
+    select.innerHTML = '<option value="">-- Select Camera --</option>';
+    cameras.forEach((cam, i) => {
+      const opt = document.createElement('option');
+      opt.value = cam.deviceId;
+      opt.textContent = cam.label || `Camera ${i + 1}`;
+      select.appendChild(opt);
+    });
+    if (cameras.length === 0) {
+      const opt = document.createElement('option');
+      opt.textContent = 'No cameras found';
+      select.appendChild(opt);
+    }
+  } catch (e) {
+    console.warn('[GCS] Camera enumeration failed:', e);
+  }
+}
+
+async function startStream() {
+  const deviceId = document.getElementById('camera-select').value;
+  const constraints = { video: deviceId ? { deviceId: { exact: deviceId } } : true, audio: false };
+  try {
+    mediaStream = await navigator.mediaDevices.getUserMedia(constraints);
+    const video = document.getElementById('live-video');
+    video.srcObject = mediaStream;
+    video.style.display = 'block';
+    document.getElementById('video-placeholder').style.display = 'none';
+    setVideoStatus('active', 'ACTIVE');
+    // Re-enumerate cameras now we have permission (labels will appear)
+    enumerateCameras();
+  } catch (e) {
+    if (e.name === 'NotAllowedError') {
+      setVideoStatus('error', 'PERMISSION DENIED');
+      showToast('Camera permission denied by user', 'error');
+    } else {
+      setVideoStatus('error', 'ERROR');
+      showToast('Camera error: ' + e.message, 'error');
+    }
+  }
+}
+
+function stopStream() {
+  if (mediaStream) {
+    mediaStream.getTracks().forEach(t => t.stop());
+    mediaStream = null;
+  }
+  const video = document.getElementById('live-video');
+  video.srcObject = null;
+  video.style.display = 'none';
+  document.getElementById('video-placeholder').style.display = 'flex';
+  setVideoStatus('inactive', 'INACTIVE');
+}
+
+function setVideoStatus(cls, text) {
+  const el = document.getElementById('video-status');
+  el.className = 'video-status ' + cls;
+  document.getElementById('video-status-text').textContent = text;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION: CONNECTION MODE TOGGLE
+// ═══════════════════════════════════════════════════════════════════════════
+function handleModeChange() {
+  const mode = document.getElementById('conn-mode-select').value;
+  document.getElementById('ws-url-group').style.display = mode === 'websocket' ? 'block' : 'none';
+  document.getElementById('baud-select').closest('div').style.display = mode === 'serial' ? 'flex' : 'none';
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SECTION: EVENT LISTENERS & INITIALIZATION
+// ═══════════════════════════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  // Init subsystems
+  initCharts();
+  initMap();
+  initThreeJS();
+  enumerateCameras();
+  updateClock();
+  setInterval(updateClock, 1000);
+  drawArtificialHorizon(0, 0);
+  rebindModalCancel();
+
+  // ── TOP BAR BUTTONS ──────────────────────────────────────────────────
+  document.getElementById('btn-start').addEventListener('click', startStreaming);
+  document.getElementById('btn-stop').addEventListener('click', stopStreaming);
+  document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
+  document.getElementById('btn-export-graph').addEventListener('click', exportGraphs);
+  document.getElementById('btn-sync-time').addEventListener('click', syncPcTime);
+  document.getElementById('btn-reset-packet').addEventListener('click', () => {
+    showModal(
+      'RESET ALL DATA',
+      '<p>This will clear ALL telemetry packets, graphs, map trajectory, and error codes.</p><p style="color:var(--fault);margin-top:8px;"><strong>This action cannot be undone.</strong></p>',
+      resetAll
+    );
+  });
+  document.getElementById('conn-mode-select').addEventListener('change', handleModeChange);
+
+  // ── MISSION CONTROL BUTTONS ──────────────────────────────────────────
+  document.getElementById('btn-manual-sep').addEventListener('click', () => {
+    showModal(
+      'MANUAL SEPARATION',
+      '<p>You are about to send <span class="modal-cmd">CMD_MANUAL_SEP</span> to the CanSat.</p><p style="color:var(--warning);margin-top:8px;">This will trigger physical payload separation. Confirm only if intended.</p>',
+      () => sendCommand('CMD_MANUAL_SEP', 'MANUAL SEP')
+    );
+  });
+
+  document.getElementById('btn-emergency-chute').addEventListener('click', () => {
+    showModal(
+      'EMERGENCY PARACHUTE DEPLOYMENT',
+      '<p>You are about to send <span class="modal-cmd">CMD_EMERGENCY_CHUTE</span>.</p><p style="color:var(--fault);margin-top:8px;"><strong>⚠ IRREVERSIBLE ACTION.</strong> Emergency parachute will deploy immediately. This cannot be undone.</p>',
+      () => {
+        emergencyChuteActive = true;
+        sendCommand('CMD_EMERGENCY_CHUTE', 'EMERGENCY CHUTE');
+      }
+    );
+  });
+
+  // CUSTOMIZABLE: Change CMD_REDUNDANT target subsystem here
+  document.getElementById('btn-redundant').addEventListener('click', () => {
+    showModal(
+      'REDUNDANT ACTIVATION',
+      '<p>You are about to send <span class="modal-cmd">CMD_REDUNDANT</span>.</p><p style="color:var(--warning);margin-top:8px;">This activates the redundant backup subsystem. Confirm if intended.</p>',
+      () => sendCommand('CMD_REDUNDANT', 'REDUNDANT ACT')
+    );
+  });
+
+  // ── MAP CONTROLS ─────────────────────────────────────────────────────
+  document.getElementById('btn-clear-path').addEventListener('click', clearMapPath);
+
+  // ── VIDEO CONTROLS ───────────────────────────────────────────────────
+  document.getElementById('btn-stream-start').addEventListener('click', startStream);
+  document.getElementById('btn-stream-stop').addEventListener('click', stopStream);
+  document.getElementById('camera-select').addEventListener('change', () => {
+    if (mediaStream) startStream();
+  });
+
+  // ── RESTORE BANNER ───────────────────────────────────────────────────
+  document.getElementById('btn-restore').addEventListener('click', () => {
+    document.getElementById('restore-banner').classList.remove('visible');
+    showToast(`Restored ${telemetryLog.length} packets from previous session`, 'success');
+  });
+  document.getElementById('btn-discard').addEventListener('click', () => {
+    telemetryLog = [];
+    localStorage.removeItem(STORAGE_KEY);
+    resetCharts();
+    document.getElementById('restore-banner').classList.remove('visible');
+    showToast('Previous session data discarded', 'info');
+  });
+
+  // ── CHECK STORAGE FOR PREVIOUS SESSION ───────────────────────────────
+  const restored = loadFromStorage();
+  if (restored) {
+    document.getElementById('restore-banner').classList.add('visible');
+    // Push extra margin for banner
+    document.getElementById('main-content').style.marginTop = '104px';
+    document.getElementById('btn-restore').addEventListener('click', () => {
+      document.getElementById('main-content').style.marginTop = '64px';
+    }, { once: true });
+    document.getElementById('btn-discard').addEventListener('click', () => {
+      document.getElementById('main-content').style.marginTop = '64px';
+    }, { once: true });
+  }
+
+  // ── RESIZE THREE.JS RENDERER ON WINDOW RESIZE ─────────────────────
+  window.addEventListener('resize', () => {
+    if (!threeRenderer) return;
+    const wrap = document.getElementById('threejs-canvas-wrap');
+    const w = wrap.clientWidth, h = wrap.clientHeight;
+    threeRenderer.setSize(w, h);
+    threeCamera.aspect = w / h;
+    threeCamera.updateProjectionMatrix();
+  });
+
+  console.log('[GCS] CanSat Ground Control Software initialized.');
+  console.log('[GCS] Telemetry packet format:');
+  console.log('[GCS] $TEAM_ID,MISSION_TIME,PACKET_COUNT,ALTITUDE,PRESSURE,TEMP,DESCENT_RATE,BATTERY,GPS_LAT,GPS_LON,GPS_ALT,ROLL,PITCH,YAW,SEP_STATUS,CHUTE_STATUS,INT_TEMP,SIGNAL');
+});
+</script>
+</body>
+</html>
