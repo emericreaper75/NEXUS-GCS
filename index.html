@@ -4,141 +4,155 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CanSat GCS — Ground Control Software</title>
-<meta name="description" content="Professional aerospace-grade Ground Control Software for CanSat mission monitoring, telemetry, GPS tracking, and mission control.">
-<!-- CDN Libraries -->
+<meta name="description" content="Professional aerospace-grade Ground Control Software for CanSat mission monitoring.">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-/* ═══════════════════════════════════════════════════════════════
-   CANSAT GCS — MASTER STYLESHEET
-   Aerospace dark theme per Section 13 specification
-═══════════════════════════════════════════════════════════════ */
 :root {
-  --bg:         #0a0e1a;
-  --panel-bg:   #0f1729;
-  --panel-border:#1e3a5f;
-  --accent:     #00d4ff;
-  --nominal:    #00ff88;
-  --warning:    #ffaa00;
-  --fault:      #ff3333;
-  --text-pri:   #e0f0ff;
-  --text-sec:   #7090aa;
-  --critical-bg:#1a0a0a;
-  --critical-border:#ff4400;
-  --font-mono:  'Share Tech Mono', 'Courier New', monospace;
-  --font-sans:  'Roboto', Arial, sans-serif;
-  --gap-sm:     8px;
-  --gap-md:     12px;
-  --gap-lg:     16px;
-  --gap-xl:     24px;
-  --radius:     6px;
+  --bg:          #0d1117;
+  --bg-deep:     #080c12;
+  --panel-bg:    #111827;
+  --panel-bg2:   #141c2e;
+  --border:      #1e2d45;
+  --border-hi:   #2a3f5f;
+  --accent:      #2D8CFF;
+  --accent-dim:  rgba(45,140,255,0.15);
+  --success:     #2EE59D;
+  --success-dim: rgba(46,229,157,0.12);
+  --warning:     #FFC857;
+  --warning-dim: rgba(255,200,87,0.12);
+  --fault:       #FF4D5A;
+  --fault-dim:   rgba(255,77,90,0.12);
+  --text:        #E8EEF8;
+  --text-2:      #8A9BB5;
+  --text-3:      #546480;
+  --critical-border: #3d1a1e;
+  --font-ui:     'Inter', system-ui, sans-serif;
+  --font-mono:   'JetBrains Mono', 'Courier New', monospace;
+  --r:           4px;
+  --r-lg:        6px;
 }
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
-html{font-size:14px;scroll-behavior:smooth;}
-body{
-  background:var(--bg);
-  color:var(--text-pri);
-  font-family:var(--font-sans);
-  min-height:100vh;
-  overflow-x:hidden;
-}
-/* ── SCROLLBAR ── */
-::-webkit-scrollbar{width:6px;height:6px;}
-::-webkit-scrollbar-track{background:var(--panel-bg);}
-::-webkit-scrollbar-thumb{background:var(--panel-border);border-radius:3px;}
+html{font-size:13px;}
+body{background:var(--bg);color:var(--text);font-family:var(--font-ui);min-height:100vh;overflow-x:hidden;}
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--border-hi);border-radius:3px;}
 
-/* ── ANIMATIONS ── */
-@keyframes fault-pulse{
-  0%,100%{opacity:1;text-shadow:0 0 12px var(--fault);}
-  50%{opacity:0.4;text-shadow:none;}
-}
-@keyframes blink-border{
-  0%,100%{box-shadow:0 0 0 2px var(--fault);}
-  50%{box-shadow:0 0 8px 2px var(--fault),0 0 20px 4px rgba(255,51,51,0.3);}
-}
-@keyframes status-glow{
-  0%,100%{box-shadow:0 0 4px currentColor;}
-  50%{box-shadow:0 0 12px currentColor,0 0 20px currentColor;}
-}
-@keyframes slide-in{from{opacity:0;transform:translateY(-8px);}to{opacity:1;transform:none;}}
+/* ANIMATIONS */
+@keyframes fault-pulse{0%,100%{opacity:1;}50%{opacity:0.35;}}
+@keyframes slide-in{from{opacity:0;transform:translateY(-6px);}to{opacity:1;transform:none;}}
+@keyframes spin-dot{0%{opacity:1;}50%{opacity:0.3;}100%{opacity:1;}}
 
-/* ── TOP CONTROL BAR ── */
+/* TOP BAR */
 #top-bar{
   position:fixed;top:0;left:0;right:0;z-index:1000;
-  background:linear-gradient(180deg,#060c1a 0%,#0a0e1a 100%);
-  border-bottom:2px solid var(--accent);
-  padding:0 var(--gap-lg);
-  height:64px;
-  display:flex;align-items:center;gap:var(--gap-md);
-  box-shadow:0 2px 20px rgba(0,212,255,0.15);
+  height:52px;
+  background:var(--bg-deep);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:10px;padding:0 16px;
 }
-#logo-area{
-  display:flex;align-items:center;gap:10px;
-  min-width:160px;flex-shrink:0;
-}
-#logo-area .logo-icon{
-  width:36px;height:36px;
-  background:linear-gradient(135deg,var(--accent),#0066aa);
-  border-radius:50%;
+#logo-area{display:flex;align-items:center;gap:10px;min-width:150px;flex-shrink:0;}
+.logo-badge{
+  width:30px;height:30px;border-radius:var(--r);
+  background:var(--accent);
   display:flex;align-items:center;justify-content:center;
-  font-family:var(--font-mono);font-size:12px;font-weight:bold;color:#fff;
-  box-shadow:0 0 12px rgba(0,212,255,0.5);
-  flex-shrink:0;
+  font-family:var(--font-mono);font-size:9px;font-weight:700;color:#fff;
+  letter-spacing:0.5px;flex-shrink:0;
 }
-#logo-area .logo-text{font-size:1rem;font-weight:700;color:var(--accent);letter-spacing:2px;}
-#logo-area .logo-sub{font-size:0.65rem;color:var(--text-sec);letter-spacing:1px;}
-.bar-divider{width:1px;height:40px;background:var(--panel-border);flex-shrink:0;}
-.ctrl-group{display:flex;align-items:center;gap:var(--gap-sm);flex-shrink:0;}
+.logo-name{font-size:13px;font-weight:700;color:var(--text);letter-spacing:1.5px;}
+.logo-sub{font-size:9px;color:var(--text-3);letter-spacing:1px;margin-top:1px;}
+.bar-div{width:1px;height:28px;background:var(--border);flex-shrink:0;}
+.ctrl-grp{display:flex;align-items:center;gap:6px;flex-shrink:0;}
+.ctrl-lbl{font-size:9px;color:var(--text-3);letter-spacing:1px;text-transform:uppercase;margin-bottom:2px;}
 .btn{
-  padding:6px 12px;border:1px solid var(--panel-border);
-  background:rgba(30,58,95,0.4);color:var(--text-pri);
-  font-family:var(--font-mono);font-size:0.75rem;letter-spacing:1px;
-  border-radius:var(--radius);cursor:pointer;
-  transition:all 0.2s ease;white-space:nowrap;
-  text-transform:uppercase;
+  padding:5px 11px;border:1px solid var(--border-hi);background:transparent;
+  color:var(--text-2);font-family:var(--font-ui);font-size:11px;font-weight:500;
+  letter-spacing:0.5px;border-radius:var(--r);cursor:pointer;
+  transition:all 0.15s ease;white-space:nowrap;
 }
-.btn:hover{background:rgba(0,212,255,0.15);border-color:var(--accent);color:var(--accent);transform:translateY(-1px);}
-.btn:active{transform:translateY(0);}
-.btn.btn-start{border-color:var(--nominal);color:var(--nominal);}
-.btn.btn-start:hover,.btn.btn-start.active{background:rgba(0,255,136,0.15);box-shadow:0 0 12px rgba(0,255,136,0.3);}
-.btn.btn-start.active{animation:status-glow 2s ease infinite;color:var(--nominal);}
-.btn.btn-stop{border-color:var(--fault);color:var(--fault);}
-.btn.btn-stop:hover{background:rgba(255,51,51,0.15);}
-.btn.btn-export{border-color:var(--warning);color:var(--warning);}
-.btn.btn-export:hover{background:rgba(255,170,0,0.15);}
-.btn.btn-sync{border-color:#aa88ff;color:#aa88ff;}
-.btn.btn-reset{border-color:var(--fault);color:var(--fault);}
-select.ctrl-select{
-  padding:5px 8px;background:rgba(15,23,41,0.9);color:var(--text-pri);
-  border:1px solid var(--panel-border);border-radius:var(--radius);
-  font-family:var(--font-mono);font-size:0.72rem;cursor:pointer;
+.btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-dim);}
+.btn-start{border-color:var(--success);color:var(--success);}
+.btn-start:hover,.btn-start.active{background:var(--success-dim);}
+.btn-start.active{color:var(--success);}
+.btn-stop{border-color:var(--border-hi);color:var(--text-2);}
+.btn-stop:hover{border-color:var(--fault);color:var(--fault);background:var(--fault-dim);}
+.btn-export{border-color:var(--border-hi);color:var(--text-2);}
+.btn-export:hover{border-color:var(--warning);color:var(--warning);background:var(--warning-dim);}
+.btn-sync{border-color:var(--border-hi);color:var(--text-2);}
+.btn-sync:hover{border-color:var(--accent);color:var(--accent);}
+.btn-reset{border-color:var(--border-hi);color:var(--text-2);}
+.btn-reset:hover{border-color:var(--fault);color:var(--fault);background:var(--fault-dim);}
+select.ctrl-sel{
+  padding:4px 7px;background:var(--panel-bg);color:var(--text);
+  border:1px solid var(--border);border-radius:var(--r);
+  font-family:var(--font-ui);font-size:11px;cursor:pointer;
 }
-select.ctrl-select:focus{outline:none;border-color:var(--accent);}
-.ctrl-label{font-size:0.65rem;color:var(--text-sec);text-transform:uppercase;letter-spacing:1px;}
-#mission-clock-area{
-  margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;
-  flex-shrink:0;
+select.ctrl-sel:focus{outline:none;border-color:var(--accent);}
+input.ctrl-inp{
+  padding:4px 7px;background:var(--panel-bg);color:var(--text);
+  border:1px solid var(--border);border-radius:var(--r);
+  font-family:var(--font-mono);font-size:10px;width:155px;
 }
-#clock-display{font-family:var(--font-mono);font-size:1.1rem;color:var(--accent);letter-spacing:3px;}
-#clock-label{font-size:0.6rem;color:var(--text-sec);letter-spacing:1px;}
+input.ctrl-inp:focus{outline:none;border-color:var(--accent);}
+#conn-status{
+  display:flex;align-items:center;gap:5px;padding:3px 9px;
+  border:1px solid var(--border);border-radius:12px;
+  font-size:10px;font-weight:500;letter-spacing:0.5px;color:var(--text-3);
+}
+#conn-dot{width:7px;height:7px;border-radius:50%;background:var(--text-3);}
+#conn-dot.connected{background:var(--success);animation:spin-dot 2s ease infinite;}
+#conn-dot.error{background:var(--fault);}
+#mission-clock-area{margin-left:auto;text-align:right;flex-shrink:0;}
+#clock-display{font-family:var(--font-mono);font-size:15px;font-weight:700;color:var(--accent);letter-spacing:3px;}
+#clock-label{font-size:9px;color:var(--text-3);letter-spacing:1px;}
+#pc-time-display{font-family:var(--font-mono);font-size:9px;color:var(--text-3);margin-top:1px;}
 
-/* ── MAIN PAGE LAYOUT ── */
+/* PHASE BAR */
+#phase-bar{
+  position:fixed;top:52px;left:0;right:0;z-index:999;
+  height:34px;
+  background:var(--bg-deep);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;padding:0 16px;gap:0;
+}
+.phase-item{
+  display:flex;align-items:center;gap:0;flex:1;position:relative;
+}
+.phase-label{
+  flex:1;text-align:center;
+  font-size:9px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;
+  color:var(--text-3);padding:4px 6px;
+  border-top:2px solid var(--border);
+  cursor:default;transition:all 0.2s;
+}
+.phase-label.active{color:var(--accent);border-top-color:var(--accent);}
+.phase-label.done{color:var(--success);border-top-color:var(--success);}
+.phase-arrow{
+  font-size:8px;color:var(--border-hi);flex-shrink:0;margin:0 4px;
+}
+
+/* RESTORE BANNER */
+#restore-banner{
+  position:fixed;top:86px;left:0;right:0;z-index:990;
+  background:rgba(255,200,87,0.08);border-bottom:1px solid rgba(255,200,87,0.25);
+  padding:6px 16px;display:none;align-items:center;gap:10px;
+  font-size:11px;color:var(--warning);
+}
+#restore-banner.visible{display:flex;}
+
+/* MAIN GRID */
 #main-content{
-  margin-top:64px;
-  padding:var(--gap-md);
+  margin-top:86px;
+  padding:10px;
   display:grid;
   grid-template-columns:1fr 1fr 1fr;
-  grid-template-rows:auto;
-  gap:var(--gap-md);
+  gap:8px;
 }
-/* Row 1: Mission Control | Telemetry (Container) | Telemetry (Payload) */
-/* Row 2: Error Codes (full width) */
-/* Row 3: Graphs (full width, 5 cols) */
-/* Row 4: Map | Orientation | Video */
 #section-mission-control{grid-column:1;grid-row:1;}
 #section-telemetry-container{grid-column:2;grid-row:1;}
 #section-telemetry-payload{grid-column:3;grid-row:1;}
@@ -148,313 +162,210 @@ select.ctrl-select:focus{outline:none;border-color:var(--accent);}
 #section-orientation{grid-column:2;grid-row:4;}
 #section-video{grid-column:3;grid-row:4;}
 
-/* ── PANEL BASE ── */
+/* PANELS */
 .panel{
   background:var(--panel-bg);
-  border:1px solid var(--panel-border);
-  border-radius:var(--radius);
-  padding:var(--gap-lg);
-  display:flex;flex-direction:column;gap:var(--gap-md);
+  border:1px solid var(--border);
+  border-radius:var(--r-lg);
+  padding:14px;
+  display:flex;flex-direction:column;gap:10px;
 }
 .panel-title{
-  font-family:var(--font-sans);font-size:0.7rem;font-weight:700;
-  color:var(--accent);letter-spacing:2px;text-transform:uppercase;
-  padding-bottom:var(--gap-sm);
-  border-bottom:1px solid var(--panel-border);
+  font-size:9px;font-weight:700;color:var(--text-3);
+  letter-spacing:1.5px;text-transform:uppercase;
+  padding-bottom:8px;border-bottom:1px solid var(--border);
   display:flex;align-items:center;gap:6px;
 }
-.panel-title::before{
-  content:'';display:inline-block;width:8px;height:8px;
-  background:var(--accent);border-radius:50%;
-  box-shadow:0 0 6px var(--accent);
-}
+.panel-dot{width:5px;height:5px;border-radius:50%;background:var(--accent);flex-shrink:0;}
+.panel-dot.green{background:var(--success);}
+.panel-dot.amber{background:var(--warning);}
+.panel-dot.red{background:var(--fault);}
 
-/* ── MISSION CONTROL PANEL ── */
+/* MISSION CONTROL */
 #section-mission-control{
-  background:var(--critical-bg);
-  border:2px solid var(--critical-border);
-  border-radius:var(--radius);
-  padding:var(--gap-lg);
-  display:flex;flex-direction:column;gap:var(--gap-md);
-  box-shadow:0 0 20px rgba(255,68,0,0.1);
+  background:var(--panel-bg);
+  border:1px solid var(--border);
+  border-top:2px solid rgba(255,77,90,0.4);
+  border-radius:var(--r-lg);padding:14px;
+  display:flex;flex-direction:column;gap:10px;
 }
-#section-mission-control .panel-title{
-  color:var(--warning);
-  border-bottom-color:rgba(255,68,0,0.3);
-}
-#section-mission-control .panel-title::before{background:var(--warning);box-shadow:0 0 6px var(--warning);}
-.mission-cmd-grid{display:flex;flex-direction:column;gap:var(--gap-sm);}
+.mission-cmd-grid{display:flex;flex-direction:column;gap:6px;}
 .cmd-btn{
-  padding:10px 14px;width:100%;
-  border:2px solid;border-radius:var(--radius);
-  font-family:var(--font-mono);font-size:0.78rem;font-weight:bold;
-  letter-spacing:1.5px;text-transform:uppercase;cursor:pointer;
-  transition:all 0.2s ease;text-align:left;
-  display:flex;align-items:center;gap:8px;
+  padding:9px 12px;width:100%;border-radius:var(--r);
+  font-family:var(--font-ui);font-size:11px;font-weight:600;
+  letter-spacing:0.5px;cursor:pointer;text-align:left;
+  display:flex;align-items:center;gap:8px;border:1px solid;
+  transition:all 0.15s;
 }
-.cmd-btn::before{content:'▶';font-size:0.65rem;}
-.cmd-btn-sep{background:rgba(255,170,0,0.1);border-color:var(--warning);color:var(--warning);}
-.cmd-btn-sep:hover{background:rgba(255,170,0,0.2);box-shadow:0 0 16px rgba(255,170,0,0.3);}
-.cmd-btn-chute{background:rgba(255,51,51,0.1);border-color:var(--fault);color:var(--fault);}
-.cmd-btn-chute:hover{background:rgba(255,51,51,0.2);box-shadow:0 0 16px rgba(255,51,51,0.3);}
-.cmd-btn-redundant{background:rgba(0,212,255,0.1);border-color:var(--accent);color:var(--accent);}
-.cmd-btn-redundant:hover{background:rgba(0,212,255,0.2);box-shadow:0 0 16px rgba(0,212,255,0.3);}
+.cmd-btn-sep{background:var(--warning-dim);border-color:rgba(255,200,87,0.3);color:var(--warning);}
+.cmd-btn-sep:hover{background:rgba(255,200,87,0.2);border-color:var(--warning);}
+.cmd-btn-chute{background:var(--fault-dim);border-color:rgba(255,77,90,0.3);color:var(--fault);}
+.cmd-btn-chute:hover{background:rgba(255,77,90,0.22);border-color:var(--fault);}
+.cmd-btn-redundant{background:var(--accent-dim);border-color:rgba(45,140,255,0.3);color:var(--accent);}
+.cmd-btn-redundant:hover{background:rgba(45,140,255,0.22);border-color:var(--accent);}
+.cmd-btn::before{content:'▶';font-size:8px;opacity:0.7;}
 #cmd-status-panel{
-  background:rgba(0,0,0,0.3);border:1px solid rgba(255,68,0,0.2);
-  border-radius:var(--radius);padding:var(--gap-sm) var(--gap-md);
-  font-family:var(--font-mono);font-size:0.7rem;
+  background:var(--bg-deep);border:1px solid var(--border);
+  border-radius:var(--r);padding:8px 10px;
+  font-family:var(--font-mono);font-size:10px;
   display:flex;flex-direction:column;gap:4px;
 }
 .cmd-status-row{display:flex;justify-content:space-between;align-items:center;}
-.cmd-status-label{color:var(--text-sec);}
-.cmd-status-val{font-weight:bold;}
+.cmd-status-label{color:var(--text-3);}
+.cmd-status-val{font-weight:500;}
 .status-pending{color:var(--warning);}
-.status-sent{color:var(--nominal);}
+.status-sent{color:var(--success);}
 .status-timeout{color:var(--fault);}
 
-/* ── TELEMETRY DISPLAY ── */
-.telem-grid{
-  display:grid;
-  grid-template-columns:1fr 1fr;
-  gap:var(--gap-sm);
-}
+/* TELEMETRY CARDS */
+.telem-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;}
 .telem-field{
+  padding:7px 9px;background:var(--bg-deep);
+  border-radius:var(--r);border:1px solid var(--border);
   display:flex;flex-direction:column;gap:2px;
-  padding:var(--gap-sm);
-  background:rgba(0,0,0,0.2);border-radius:4px;
-  border-left:2px solid var(--panel-border);
-  transition:border-color 0.3s;
 }
-.telem-field:hover{border-left-color:var(--accent);}
-.telem-label{font-size:0.62rem;color:var(--text-sec);letter-spacing:1px;text-transform:uppercase;}
-.telem-value{font-family:var(--font-mono);font-size:0.9rem;color:var(--text-pri);font-weight:bold;}
-.telem-unit{font-size:0.6rem;color:var(--text-sec);}
-.telem-value.nominal{color:var(--nominal);}
+.telem-label{font-size:9px;color:var(--text-3);letter-spacing:0.8px;text-transform:uppercase;font-weight:500;}
+.telem-value{font-family:var(--font-mono);font-size:15px;color:var(--text);font-weight:500;line-height:1.2;}
+.telem-unit{font-size:9px;color:var(--text-3);}
+.telem-value.nominal{color:var(--success);}
 .telem-value.warning{color:var(--warning);}
 .telem-value.fault{color:var(--fault);}
 
-/* ── ERROR CODE SYSTEM ── */
+/* ERROR CODE SYSTEM */
 #section-error-codes{
-  background:var(--panel-bg);
-  border:1px solid var(--panel-border);
-  border-radius:var(--radius);
-  padding:var(--gap-lg);
-  display:flex;align-items:center;gap:var(--gap-xl);
-  flex-wrap:wrap;
+  background:var(--panel-bg);border:1px solid var(--border);
+  border-radius:var(--r-lg);padding:14px;
+  display:flex;align-items:stretch;gap:12px;flex-wrap:wrap;
 }
-#error-code-display{
-  display:flex;align-items:center;gap:var(--gap-md);
-}
-.error-code-label{font-size:0.7rem;color:var(--text-sec);letter-spacing:2px;text-transform:uppercase;}
-#error-digits{display:flex;gap:var(--gap-md);}
+#error-code-display{display:flex;flex-direction:column;gap:8px;}
+.error-code-label{font-size:9px;color:var(--text-3);letter-spacing:1.5px;text-transform:uppercase;font-weight:600;}
+#error-digits{display:flex;gap:8px;}
 .error-digit{
-  font-family:var(--font-mono);font-size:2.4rem;font-weight:bold;
-  width:56px;height:56px;
-  display:flex;align-items:center;justify-content:center;
-  border-radius:var(--radius);
-  border:2px solid;
-  transition:all 0.3s ease;
-  position:relative;
-}
-.error-digit.nominal{
-  color:var(--nominal);border-color:rgba(0,255,136,0.4);
-  background:rgba(0,255,136,0.05);
-  text-shadow:0 0 8px var(--nominal);
-}
-.error-digit.fault{
-  color:var(--fault);border-color:var(--fault);
-  background:rgba(255,51,51,0.1);
-  animation:fault-pulse 0.4s ease infinite,blink-border 0.8s ease infinite;
-}
-.digit-label{
-  position:absolute;bottom:-18px;font-size:0.55rem;color:var(--text-sec);
-  letter-spacing:0.5px;white-space:nowrap;
-}
-#error-status-text{flex:1;min-width:200px;}
-#error-msg{font-size:0.8rem;color:var(--text-pri);font-family:var(--font-mono);line-height:1.6;}
-.error-indicator{
-  display:inline-flex;align-items:center;gap:6px;
-  padding:4px 10px;border-radius:3px;font-size:0.72rem;font-family:var(--font-mono);
-}
-.error-indicator.ok{background:rgba(0,255,136,0.1);color:var(--nominal);}
-.error-indicator.err{background:rgba(255,51,51,0.1);color:var(--fault);}
-#error-descriptions{
-  display:flex;gap:var(--gap-md);flex-wrap:wrap;
-  font-size:0.67rem;color:var(--text-sec);
-}
-.digit-desc{
-  display:flex;flex-direction:column;gap:2px;
-  padding:6px 10px;background:rgba(0,0,0,0.2);
-  border-radius:4px;border-top:2px solid var(--panel-border);min-width:120px;
-}
-.digit-desc span:first-child{font-weight:bold;color:var(--text-pri);font-size:0.68rem;}
-
-/* ── GRAPHS ── */
-#graphs-grid{
-  display:grid;
-  grid-template-columns:repeat(5,1fr);
-  gap:var(--gap-md);
-}
-.graph-card{
-  background:rgba(0,0,0,0.25);
-  border:1px solid var(--panel-border);
-  border-radius:var(--radius);padding:var(--gap-sm);
-  display:flex;flex-direction:column;gap:6px;
-}
-.graph-card-title{font-size:0.65rem;color:var(--accent);text-transform:uppercase;letter-spacing:1px;font-weight:700;}
-.graph-canvas-wrap{position:relative;height:160px;}
-
-/* ── MAP ── */
-#map-container{position:relative;height:340px;border-radius:var(--radius);overflow:hidden;}
-#tracking-map{width:100%;height:100%;}
-#gps-lost-overlay{
-  position:absolute;inset:0;
-  background:rgba(10,14,26,0.85);
-  display:flex;align-items:center;justify-content:center;
-  flex-direction:column;gap:10px;
-  font-family:var(--font-mono);
-  pointer-events:none;z-index:500;
-  display:none;
-}
-#gps-lost-overlay .gps-lost-text{
-  font-size:1.2rem;color:var(--fault);font-weight:bold;letter-spacing:3px;
-  animation:fault-pulse 0.8s ease infinite;
-}
-.map-controls{display:flex;gap:var(--gap-sm);align-items:center;flex-wrap:wrap;}
-.map-stat{font-family:var(--font-mono);font-size:0.7rem;color:var(--text-sec);}
-.map-stat span{color:var(--text-pri);}
-
-/* ── ORIENTATION ── */
-#orientation-container{display:flex;flex-direction:column;gap:var(--gap-md);}
-#threejs-canvas-wrap{
-  position:relative;height:180px;
-  background:#000;border-radius:var(--radius);overflow:hidden;
-  border:1px solid var(--panel-border);
-}
-#threejs-canvas{width:100%;height:100%;}
-#horizon-wrap{
-  display:flex;gap:var(--gap-md);align-items:center;
-}
-#artificial-horizon{
-  width:140px;height:140px;flex-shrink:0;
-  border-radius:50%;overflow:hidden;
-  border:2px solid var(--panel-border);
-  background:#0a0e1a;position:relative;
-}
-#rpy-readouts{
-  display:flex;flex-direction:column;gap:var(--gap-sm);flex:1;
-}
-.rpy-field{
-  display:flex;flex-direction:column;gap:2px;
-  padding:var(--gap-sm);background:rgba(0,0,0,0.2);
-  border-radius:4px;border-left:2px solid var(--accent);
-}
-.rpy-label{font-size:0.6rem;color:var(--text-sec);letter-spacing:1px;}
-.rpy-value{font-family:var(--font-mono);font-size:1.1rem;color:var(--accent);font-weight:bold;}
-
-/* ── VIDEO ── */
-#video-container{display:flex;flex-direction:column;gap:var(--gap-sm);}
-#video-controls{display:flex;gap:var(--gap-sm);align-items:center;flex-wrap:wrap;}
-#video-status{
-  display:inline-flex;align-items:center;gap:6px;
-  font-family:var(--font-mono);font-size:0.72rem;
-  padding:4px 10px;border-radius:3px;
-}
-#video-status.inactive{background:rgba(112,144,170,0.15);color:var(--text-sec);}
-#video-status.active{background:rgba(0,255,136,0.1);color:var(--nominal);}
-#video-status.error{background:rgba(255,51,51,0.1);color:var(--fault);}
-.video-dot{width:8px;height:8px;border-radius:50%;background:currentColor;}
-#live-video{
-  width:100%;height:220px;object-fit:cover;
-  border-radius:var(--radius);background:#000;
-  border:1px solid var(--panel-border);
-  display:block;
-}
-#video-placeholder{
-  width:100%;height:220px;
-  background:rgba(0,0,0,0.3);border:1px solid var(--panel-border);
-  border-radius:var(--radius);
-  display:flex;align-items:center;justify-content:center;
-  flex-direction:column;gap:8px;color:var(--text-sec);
-  font-family:var(--font-mono);font-size:0.75rem;
-}
-.video-icon{font-size:2rem;}
-
-/* ── MODAL / CONFIRMATION DIALOG ── */
-#modal-overlay{
-  position:fixed;inset:0;z-index:9999;
-  background:rgba(0,0,0,0.8);
-  display:flex;align-items:center;justify-content:center;
-  display:none;backdrop-filter:blur(4px);
-}
-#modal-overlay.visible{display:flex;animation:slide-in 0.2s ease;}
-.modal-box{
-  background:var(--panel-bg);
-  border:2px solid var(--critical-border);
-  border-radius:var(--radius);padding:var(--gap-xl);
-  max-width:440px;width:90%;
-  display:flex;flex-direction:column;gap:var(--gap-lg);
-  box-shadow:0 0 40px rgba(255,68,0,0.3);
-}
-.modal-title{font-size:1rem;font-weight:700;color:var(--fault);letter-spacing:2px;text-transform:uppercase;}
-.modal-body{font-size:0.82rem;color:var(--text-pri);line-height:1.7;}
-.modal-cmd{font-family:var(--font-mono);color:var(--warning);font-size:0.85rem;font-weight:bold;}
-.modal-btns{display:flex;gap:var(--gap-md);justify-content:flex-end;}
-.modal-btn-confirm{
-  padding:8px 20px;background:rgba(255,51,51,0.15);
-  border:2px solid var(--fault);color:var(--fault);
-  font-family:var(--font-mono);font-size:0.8rem;letter-spacing:1px;
-  border-radius:var(--radius);cursor:pointer;
+  font-family:var(--font-mono);font-size:2rem;font-weight:700;
+  width:52px;height:52px;display:flex;align-items:center;justify-content:center;
+  border-radius:var(--r);border:1px solid;position:relative;
   transition:all 0.2s;
 }
-.modal-btn-confirm:hover{background:rgba(255,51,51,0.3);}
+.error-digit.nominal{color:var(--success);border-color:rgba(46,229,157,0.3);background:var(--success-dim);}
+.error-digit.fault{color:var(--fault);border-color:rgba(255,77,90,0.4);background:var(--fault-dim);animation:fault-pulse 0.8s ease infinite;}
+.digit-label{position:absolute;bottom:-17px;font-size:8px;color:var(--text-3);letter-spacing:0.5px;white-space:nowrap;font-family:var(--font-ui);}
+#error-digits{display:flex;gap:8px;margin-bottom:20px;}
+#error-status-text{flex:1;display:flex;flex-direction:column;gap:6px;justify-content:center;min-width:180px;}
+#error-msg{font-size:11px;color:var(--text);font-family:var(--font-ui);line-height:1.5;}
+#error-badges{display:flex;gap:5px;flex-wrap:wrap;}
+.error-indicator{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:3px 8px;border-radius:var(--r);font-size:9px;font-weight:600;
+  font-family:var(--font-mono);letter-spacing:0.5px;
+}
+.error-indicator.ok{background:var(--success-dim);color:var(--success);border:1px solid rgba(46,229,157,0.2);}
+.error-indicator.err{background:var(--fault-dim);color:var(--fault);border:1px solid rgba(255,77,90,0.3);}
+#error-descriptions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+.digit-desc{
+  padding:6px 10px;background:var(--bg-deep);border-radius:var(--r);
+  border:1px solid var(--border);min-width:110px;
+  display:flex;flex-direction:column;gap:2px;
+}
+.digit-desc span:first-child{font-weight:600;color:var(--text);font-size:9px;letter-spacing:0.5px;}
+.digit-desc span{font-size:9px;color:var(--text-3);}
+
+/* GRAPHS */
+#graphs-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;}
+.graph-card{
+  background:var(--bg-deep);border:1px solid var(--border);
+  border-radius:var(--r);padding:8px;display:flex;flex-direction:column;gap:5px;
+}
+.graph-card-title{font-size:9px;font-weight:600;color:var(--text-2);text-transform:uppercase;letter-spacing:1px;}
+.graph-canvas-wrap{position:relative;height:155px;}
+
+/* MAP */
+#map-container{position:relative;height:320px;border-radius:var(--r);overflow:hidden;border:1px solid var(--border);}
+#tracking-map{width:100%;height:100%;}
+#gps-lost-overlay{
+  position:absolute;inset:0;background:rgba(13,17,23,0.88);
+  display:none;flex-direction:column;align-items:center;justify-content:center;
+  gap:8px;z-index:500;pointer-events:none;
+}
+.gps-lost-text{font-size:13px;font-weight:700;color:var(--fault);letter-spacing:2px;animation:fault-pulse 1s ease infinite;}
+.map-controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
+.map-stat{font-family:var(--font-mono);font-size:10px;color:var(--text-3);}
+.map-stat span{color:var(--text-2);}
+
+/* ORIENTATION */
+#orientation-container{display:flex;flex-direction:column;gap:8px;}
+#threejs-canvas-wrap{
+  height:175px;background:#000;border-radius:var(--r);overflow:hidden;border:1px solid var(--border);
+}
+#threejs-canvas{width:100%;height:100%;}
+#horizon-wrap{display:flex;gap:10px;align-items:center;}
+#artificial-horizon{width:130px;height:130px;flex-shrink:0;border-radius:50%;border:1px solid var(--border);background:var(--bg);}
+#rpy-readouts{display:flex;flex-direction:column;gap:5px;flex:1;}
+.rpy-field{padding:6px 8px;background:var(--bg-deep);border-radius:var(--r);border:1px solid var(--border);border-left:2px solid var(--accent);}
+.rpy-label{font-size:9px;color:var(--text-3);letter-spacing:0.8px;text-transform:uppercase;}
+.rpy-value{font-family:var(--font-mono);font-size:14px;color:var(--accent);font-weight:600;}
+.rpy-field:nth-child(2){border-left-color:var(--success);}
+.rpy-field:nth-child(2) .rpy-value{color:var(--success);}
+.rpy-field:nth-child(3){border-left-color:var(--warning);}
+.rpy-field:nth-child(3) .rpy-value{color:var(--warning);}
+
+/* VIDEO */
+#video-container{display:flex;flex-direction:column;gap:7px;}
+#video-controls{display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
+#video-status{
+  display:inline-flex;align-items:center;gap:5px;
+  font-size:9px;font-weight:600;padding:3px 8px;border-radius:10px;letter-spacing:0.5px;
+}
+#video-status.inactive{background:rgba(84,100,128,0.15);color:var(--text-3);border:1px solid var(--border);}
+#video-status.active{background:var(--success-dim);color:var(--success);border:1px solid rgba(46,229,157,0.2);}
+#video-status.error{background:var(--fault-dim);color:var(--fault);border:1px solid rgba(255,77,90,0.2);}
+.video-dot{width:6px;height:6px;border-radius:50%;background:currentColor;}
+#live-video{width:100%;height:200px;object-fit:cover;border-radius:var(--r);background:#000;border:1px solid var(--border);display:block;}
+#video-placeholder{
+  width:100%;height:200px;background:var(--bg-deep);border:1px solid var(--border);
+  border-radius:var(--r);display:flex;align-items:center;justify-content:center;
+  flex-direction:column;gap:6px;color:var(--text-3);font-size:10px;
+}
+.video-icon{font-size:1.8rem;opacity:0.4;}
+
+/* MODAL */
+#modal-overlay{
+  position:fixed;inset:0;z-index:9999;background:rgba(8,12,18,0.85);
+  display:none;align-items:center;justify-content:center;backdrop-filter:blur(3px);
+}
+#modal-overlay.visible{display:flex;animation:slide-in 0.15s ease;}
+.modal-box{
+  background:var(--panel-bg2);border:1px solid var(--border-hi);
+  border-top:2px solid var(--fault);border-radius:var(--r-lg);
+  padding:24px;max-width:420px;width:90%;display:flex;flex-direction:column;gap:16px;
+}
+.modal-title{font-size:12px;font-weight:700;color:var(--fault);letter-spacing:1.5px;text-transform:uppercase;}
+.modal-body{font-size:11px;color:var(--text);line-height:1.7;}
+.modal-cmd{font-family:var(--font-mono);color:var(--accent);font-size:11px;font-weight:600;}
+.modal-btns{display:flex;gap:8px;justify-content:flex-end;}
+.modal-btn-confirm{
+  padding:7px 16px;background:var(--fault-dim);border:1px solid var(--fault);
+  color:var(--fault);font-family:var(--font-ui);font-size:11px;font-weight:600;
+  border-radius:var(--r);cursor:pointer;transition:all 0.15s;
+}
+.modal-btn-confirm:hover{background:rgba(255,77,90,0.25);}
 .modal-btn-cancel{
-  padding:8px 20px;background:rgba(112,144,170,0.1);
-  border:1px solid var(--text-sec);color:var(--text-sec);
-  font-family:var(--font-mono);font-size:0.8rem;letter-spacing:1px;
-  border-radius:var(--radius);cursor:pointer;transition:all 0.2s;
+  padding:7px 16px;background:transparent;border:1px solid var(--border-hi);
+  color:var(--text-2);font-family:var(--font-ui);font-size:11px;
+  border-radius:var(--r);cursor:pointer;transition:all 0.15s;
 }
-.modal-btn-cancel:hover{border-color:var(--text-pri);color:var(--text-pri);}
+.modal-btn-cancel:hover{border-color:var(--text-2);color:var(--text);}
 
-/* ── TOAST NOTIFICATIONS ── */
-#toast-container{
-  position:fixed;bottom:20px;right:20px;z-index:9998;
-  display:flex;flex-direction:column-reverse;gap:8px;
-}
+/* TOASTS */
+#toast-container{position:fixed;bottom:16px;right:16px;z-index:9998;display:flex;flex-direction:column-reverse;gap:6px;}
 .toast{
-  padding:10px 16px;border-radius:var(--radius);
-  font-family:var(--font-mono);font-size:0.75rem;
-  border-left:3px solid;min-width:260px;
-  animation:slide-in 0.3s ease;
-  box-shadow:0 4px 20px rgba(0,0,0,0.5);
+  padding:8px 14px;border-radius:var(--r);font-size:10px;font-weight:500;
+  border-left:2px solid;min-width:240px;animation:slide-in 0.2s ease;
+  font-family:var(--font-ui);
 }
-.toast.info{background:#0d1f35;border-color:var(--accent);color:var(--accent);}
-.toast.success{background:#0d2016;border-color:var(--nominal);color:var(--nominal);}
-.toast.warning{background:#221500;border-color:var(--warning);color:var(--warning);}
-.toast.error{background:#1a0a0a;border-color:var(--fault);color:var(--fault);}
-
-/* ── RESTORE BANNER ── */
-#restore-banner{
-  position:fixed;top:64px;left:0;right:0;z-index:990;
-  background:rgba(255,170,0,0.15);border-bottom:1px solid var(--warning);
-  padding:8px var(--gap-lg);
-  display:flex;align-items:center;gap:var(--gap-md);
-  font-size:0.78rem;color:var(--warning);font-family:var(--font-mono);
-  display:none;
-}
-#restore-banner.visible{display:flex;}
-
-/* ── CONNECTION STATUS PILL ── */
-#conn-status{
-  display:flex;align-items:center;gap:6px;
-  padding:4px 10px;border-radius:12px;
-  font-family:var(--font-mono);font-size:0.68rem;
-  border:1px solid var(--panel-border);
-  white-space:nowrap;
-}
-#conn-dot{width:8px;height:8px;border-radius:50%;background:var(--text-sec);transition:background 0.3s;}
-#conn-dot.connected{background:var(--nominal);box-shadow:0 0 6px var(--nominal);animation:status-glow 2s ease infinite;}
-#conn-dot.error{background:var(--fault);}
+.toast.info{background:#0f1a2e;border-color:var(--accent);color:var(--text-2);}
+.toast.success{background:#0c1e18;border-color:var(--success);color:var(--success);}
+.toast.warning{background:#1e1708;border-color:var(--warning);color:var(--warning);}
+.toast.error{background:#1e0d0f;border-color:var(--fault);color:var(--fault);}
 
 @media(max-width:1200px){
   #main-content{grid-template-columns:1fr 1fr;}
@@ -470,34 +381,31 @@ select.ctrl-select:focus{outline:none;border-color:var(--accent);}
 @media(max-width:800px){
   #main-content{grid-template-columns:1fr;}
   #graphs-grid{grid-template-columns:1fr 1fr;}
-  #section-mission-control,#section-telemetry-container,
-  #section-telemetry-payload,#section-map,
-  #section-orientation,#section-video{grid-column:1;}
 }
 </style>
 </head>
 <body>
-<!-- ═══ TOP CONTROL BAR ═══════════════════════════════════════════════════ -->
-<header id="top-bar" role="banner">
+<!-- TOP BAR -->
+<header id="top-bar">
   <div id="logo-area">
-    <div class="logo-icon">GCS</div>
+    <div class="logo-badge">GCS</div>
     <div>
-      <div class="logo-text">CANSAT GCS</div>
-      <div class="logo-sub">GROUND CONTROL SOFTWARE</div>
+      <div class="logo-name">CANSAT GCS</div>
+      <div class="logo-sub">GROUND CONTROL</div>
     </div>
   </div>
-  <div class="bar-divider"></div>
-  <div class="ctrl-group">
+  <div class="bar-div"></div>
+  <div class="ctrl-grp">
     <div>
-      <div class="ctrl-label">Mode</div>
-      <select id="conn-mode-select" class="ctrl-select" aria-label="Connection mode">
+      <div class="ctrl-lbl">Mode</div>
+      <select id="conn-mode-select" class="ctrl-sel" aria-label="Connection mode">
         <option value="serial">Web Serial</option>
         <option value="websocket">WebSocket</option>
       </select>
     </div>
     <div>
-      <div class="ctrl-label">Baud</div>
-      <select id="baud-select" class="ctrl-select" aria-label="Baud rate">
+      <div class="ctrl-lbl">Baud</div>
+      <select id="baud-select" class="ctrl-sel" aria-label="Baud rate">
         <option value="4800">4800</option>
         <option value="9600" selected>9600</option>
         <option value="19200">19200</option>
@@ -506,340 +414,209 @@ select.ctrl-select:focus{outline:none;border-color:var(--accent);}
       </select>
     </div>
     <div id="ws-url-group" style="display:none;">
-      <div class="ctrl-label">WS URL</div>
-      <input id="ws-url-input" type="text" value="ws://localhost:8080"
-        style="padding:5px 8px;background:rgba(15,23,41,0.9);color:var(--text-pri);
-               border:1px solid var(--panel-border);border-radius:6px;
-               font-family:var(--font-mono);font-size:0.7rem;width:160px;"
-        aria-label="WebSocket URL">
+      <div class="ctrl-lbl">WS URL</div>
+      <input id="ws-url-input" type="text" class="ctrl-inp" value="ws://localhost:8080" aria-label="WebSocket URL">
     </div>
   </div>
-  <div class="bar-divider"></div>
-  <div class="ctrl-group">
-    <button id="btn-start" class="btn btn-start" aria-label="Start telemetry">▶ START</button>
-    <button id="btn-stop" class="btn btn-stop" aria-label="Stop telemetry">■ STOP</button>
-    <div id="conn-status" aria-live="polite">
+  <div class="bar-div"></div>
+  <div class="ctrl-grp">
+    <button id="btn-start" class="btn btn-start">▶ START</button>
+    <button id="btn-stop" class="btn btn-stop">■ STOP</button>
+    <div id="conn-status">
       <div id="conn-dot"></div>
       <span id="conn-text">OFFLINE</span>
     </div>
   </div>
-  <div class="bar-divider"></div>
-  <div class="ctrl-group">
-    <button id="btn-export-csv" class="btn btn-export" aria-label="Export CSV">⬇ CSV</button>
-    <button id="btn-export-graph" class="btn btn-export" aria-label="Export graphs">⬇ GRAPHS</button>
-    <button id="btn-sync-time" class="btn btn-sync" aria-label="Sync PC time">⏱ SYNC TIME</button>
-    <button id="btn-reset-packet" class="btn btn-reset" aria-label="Reset packets">↺ RESET</button>
+  <div class="bar-div"></div>
+  <div class="ctrl-grp">
+    <button id="btn-export-csv" class="btn btn-export">↓ CSV</button>
+    <button id="btn-export-graph" class="btn btn-export">↓ GRAPHS</button>
+    <button id="btn-sync-time" class="btn btn-sync">⏱ SYNC</button>
+    <button id="btn-reset-packet" class="btn btn-reset">↺ RESET</button>
   </div>
-  <div class="bar-divider"></div>
   <div id="mission-clock-area">
-    <div id="clock-display" aria-live="polite">T+00:00:00</div>
+    <div id="clock-display">T+00:00:00</div>
     <div id="clock-label">MISSION ELAPSED</div>
-    <div id="pc-time-display" style="font-family:var(--font-mono);font-size:0.65rem;color:var(--text-sec);margin-top:2px;"></div>
+    <div id="pc-time-display"></div>
   </div>
 </header>
 
-<!-- ═══ RESTORE BANNER ═══════════════════════════════════════════════════ -->
+<!-- MISSION PHASE BAR -->
+<nav id="phase-bar" aria-label="Mission phases">
+  <div class="phase-item">
+    <div class="phase-label active" id="phase-prelaunach" data-phase="0">PRE-LAUNCH</div>
+    <span class="phase-arrow">›</span>
+  </div>
+  <div class="phase-item">
+    <div class="phase-label" id="phase-ascent" data-phase="1">ASCENT</div>
+    <span class="phase-arrow">›</span>
+  </div>
+  <div class="phase-item">
+    <div class="phase-label" id="phase-descent" data-phase="2">DESCENT</div>
+    <span class="phase-arrow">›</span>
+  </div>
+  <div class="phase-item">
+    <div class="phase-label" id="phase-separation" data-phase="3">SEPARATION</div>
+    <span class="phase-arrow">›</span>
+  </div>
+  <div class="phase-item">
+    <div class="phase-label" id="phase-recovery" data-phase="4">RECOVERY</div>
+    <span style="width:8px;display:inline-block;"></span>
+  </div>
+</nav>
+
+<!-- RESTORE BANNER -->
 <div id="restore-banner" role="alert">
-  <span>⚠ Previous session data found in storage.</span>
-  <button id="btn-restore" class="btn" style="padding:3px 10px;font-size:0.68rem;">RESTORE</button>
-  <button id="btn-discard" class="btn btn-stop" style="padding:3px 10px;font-size:0.68rem;">DISCARD</button>
+  <span>⚠ Previous session data found.</span>
+  <button id="btn-restore" class="btn" style="padding:2px 9px;font-size:10px;">RESTORE</button>
+  <button id="btn-discard" class="btn btn-reset" style="padding:2px 9px;font-size:10px;">DISCARD</button>
 </div>
 
-<!-- ═══ MAIN CONTENT GRID ════════════════════════════════════════════════ -->
 <main id="main-content">
 
-  <!-- ─── MISSION CONTROL PANEL ──────────────────────────────────────── -->
-  <section id="section-mission-control" aria-label="Mission Control">
-    <div class="panel-title" style="color:var(--warning);">
-      ⚠ MISSION CONTROL — CRITICAL COMMANDS
-    </div>
-    <div class="mission-cmd-grid">
-      <button id="btn-manual-sep" class="cmd-btn cmd-btn-sep" aria-label="Manual separation command">
-        MANUAL SEPARATION
-      </button>
-      <button id="btn-emergency-chute" class="cmd-btn cmd-btn-chute" aria-label="Emergency parachute deployment">
-        EMERGENCY PARACHUTE
-      </button>
-      <!-- CUSTOMIZABLE: Change CMD_REDUNDANT target in sendCommand() function -->
-      <button id="btn-redundant" class="cmd-btn cmd-btn-redundant" aria-label="Redundant activation command">
-        REDUNDANT ACTIVATION
-      </button>
-    </div>
-    <div id="cmd-status-panel">
-      <div class="cmd-status-row">
-        <span class="cmd-status-label">LAST CMD:</span>
-        <span id="cmd-last-name" class="cmd-status-val" style="color:var(--text-sec)">—</span>
-      </div>
-      <div class="cmd-status-row">
-        <span class="cmd-status-label">STATUS:</span>
-        <span id="cmd-status-val" class="cmd-status-val status-sent">READY</span>
-      </div>
-      <div class="cmd-status-row">
-        <span class="cmd-status-label">TIME:</span>
-        <span id="cmd-last-time" class="cmd-status-val" style="color:var(--text-sec)">—</span>
-      </div>
-    </div>
-  </section>
+<!-- MISSION CONTROL -->
+<section id="section-mission-control" aria-label="Mission Control">
+  <div class="panel-title"><div class="panel-dot red"></div>MISSION CONTROL — CRITICAL COMMANDS</div>
+  <div class="mission-cmd-grid">
+    <button id="btn-manual-sep" class="cmd-btn cmd-btn-sep">MANUAL SEPARATION</button>
+    <button id="btn-emergency-chute" class="cmd-btn cmd-btn-chute">EMERGENCY PARACHUTE</button>
+    <button id="btn-redundant" class="cmd-btn cmd-btn-redundant">REDUNDANT ACTIVATION</button>
+  </div>
+  <div id="cmd-status-panel">
+    <div class="cmd-status-row"><span class="cmd-status-label">CMD:</span><span id="cmd-last-name" class="cmd-status-val" style="color:var(--text-3)">—</span></div>
+    <div class="cmd-status-row"><span class="cmd-status-label">STATUS:</span><span id="cmd-status-val" class="cmd-status-val status-sent">READY</span></div>
+    <div class="cmd-status-row"><span class="cmd-status-label">TIME:</span><span id="cmd-last-time" class="cmd-status-val" style="color:var(--text-3)">—</span></div>
+  </div>
+</section>
 
-  <!-- ─── CONTAINER TELEMETRY ────────────────────────────────────────── -->
-  <section id="section-telemetry-container" class="panel" aria-label="Container Telemetry">
-    <div class="panel-title">CONTAINER TELEMETRY</div>
-    <div class="telem-grid">
-      <div class="telem-field">
-        <div class="telem-label">Altitude</div>
-        <div class="telem-value" id="t-altitude">---</div>
-        <div class="telem-unit">meters (m)</div>
-      </div>
-      <div class="telem-field">
-        <div class="telem-label">Pressure</div>
-        <div class="telem-value" id="t-pressure">---</div>
-        <div class="telem-unit">hPa</div>
-      </div>
-      <div class="telem-field">
-        <div class="telem-label">Temperature</div>
-        <div class="telem-value" id="t-temperature">---</div>
-        <div class="telem-unit">°C</div>
-      </div>
-      <div class="telem-field">
-        <div class="telem-label">Descent Rate</div>
-        <div class="telem-value" id="t-descent-rate">---</div>
-        <div class="telem-unit">m/s</div>
-      </div>
-      <div class="telem-field">
-        <div class="telem-label">Battery</div>
-        <div class="telem-value" id="t-battery">---</div>
-        <div class="telem-unit">Volts (V)</div>
-      </div>
-      <div class="telem-field">
-        <div class="telem-label">GPS Latitude</div>
-        <div class="telem-value" id="t-gps-lat">---</div>
-        <div class="telem-unit">degrees</div>
-      </div>
-      <div class="telem-field">
-        <div class="telem-label">GPS Longitude</div>
-        <div class="telem-value" id="t-gps-lon">---</div>
-        <div class="telem-unit">degrees</div>
-      </div>
-      <div class="telem-field">
-        <div class="telem-label">GPS Altitude</div>
-        <div class="telem-value" id="t-gps-alt">---</div>
-        <div class="telem-unit">meters (m)</div>
-      </div>
-      <div class="telem-field">
-        <div class="telem-label">Packet Count</div>
-        <div class="telem-value" id="t-packet-count">---</div>
-        <div class="telem-unit">packets</div>
-      </div>
-      <div class="telem-field">
-        <div class="telem-label">Mission Time</div>
-        <div class="telem-value" id="t-mission-time">---</div>
-        <div class="telem-unit">seconds (s)</div>
-      </div>
-    </div>
-  </section>
+<!-- CONTAINER TELEMETRY -->
+<section id="section-telemetry-container" class="panel" aria-label="Container Telemetry">
+  <div class="panel-title"><div class="panel-dot"></div>CONTAINER TELEMETRY</div>
+  <div class="telem-grid">
+    <div class="telem-field"><div class="telem-label">Altitude</div><div class="telem-value" id="t-altitude">---</div><div class="telem-unit">m</div></div>
+    <div class="telem-field"><div class="telem-label">Pressure</div><div class="telem-value" id="t-pressure">---</div><div class="telem-unit">hPa</div></div>
+    <div class="telem-field"><div class="telem-label">Temperature</div><div class="telem-value" id="t-temperature">---</div><div class="telem-unit">°C</div></div>
+    <div class="telem-field"><div class="telem-label">Descent Rate</div><div class="telem-value" id="t-descent-rate">---</div><div class="telem-unit">m/s</div></div>
+    <div class="telem-field"><div class="telem-label">Battery</div><div class="telem-value" id="t-battery">---</div><div class="telem-unit">V</div></div>
+    <div class="telem-field"><div class="telem-label">GPS Latitude</div><div class="telem-value" id="t-gps-lat">---</div><div class="telem-unit">deg</div></div>
+    <div class="telem-field"><div class="telem-label">GPS Longitude</div><div class="telem-value" id="t-gps-lon">---</div><div class="telem-unit">deg</div></div>
+    <div class="telem-field"><div class="telem-label">GPS Altitude</div><div class="telem-value" id="t-gps-alt">---</div><div class="telem-unit">m</div></div>
+    <div class="telem-field"><div class="telem-label">Packet Count</div><div class="telem-value" id="t-packet-count">---</div><div class="telem-unit">pkts</div></div>
+    <div class="telem-field"><div class="telem-label">Mission Time</div><div class="telem-value" id="t-mission-time">---</div><div class="telem-unit">s</div></div>
+  </div>
+</section>
 
-  <!-- ─── PAYLOAD TELEMETRY ──────────────────────────────────────────── -->
-  <section id="section-telemetry-payload" class="panel" aria-label="Payload Telemetry">
-    <div class="panel-title">PAYLOAD TELEMETRY</div>
-    <div class="telem-grid">
-      <div class="telem-field">
-        <div class="telem-label">Roll</div>
-        <div class="telem-value" id="t-roll">---</div>
-        <div class="telem-unit">degrees (°)</div>
-      </div>
-      <div class="telem-field">
-        <div class="telem-label">Pitch</div>
-        <div class="telem-value" id="t-pitch">---</div>
-        <div class="telem-unit">degrees (°)</div>
-      </div>
-      <div class="telem-field">
-        <div class="telem-label">Yaw</div>
-        <div class="telem-value" id="t-yaw">---</div>
-        <div class="telem-unit">degrees (°)</div>
-      </div>
-      <div class="telem-field">
-        <div class="telem-label">Separation Status</div>
-        <div class="telem-value" id="t-sep-status">---</div>
-        <div class="telem-unit">SEPARATED / NOT SEP</div>
-      </div>
-      <div class="telem-field">
-        <div class="telem-label">Parachute Status</div>
-        <div class="telem-value" id="t-chute-status">---</div>
-        <div class="telem-unit">INACTIVE / ACTIVE</div>
-      </div>
-      <div class="telem-field">
-        <div class="telem-label">Internal Temp</div>
-        <div class="telem-value" id="t-int-temp">---</div>
-        <div class="telem-unit">°C</div>
-      </div>
-      <div class="telem-field" style="grid-column:1/-1;">
-        <div class="telem-label">Signal Strength</div>
-        <div class="telem-value" id="t-signal">---</div>
-        <div class="telem-unit">dBm</div>
-      </div>
-    </div>
-  </section>
+<!-- PAYLOAD TELEMETRY -->
+<section id="section-telemetry-payload" class="panel" aria-label="Payload Telemetry">
+  <div class="panel-title"><div class="panel-dot green"></div>PAYLOAD TELEMETRY</div>
+  <div class="telem-grid">
+    <div class="telem-field"><div class="telem-label">Roll</div><div class="telem-value" id="t-roll">---</div><div class="telem-unit">°</div></div>
+    <div class="telem-field"><div class="telem-label">Pitch</div><div class="telem-value" id="t-pitch">---</div><div class="telem-unit">°</div></div>
+    <div class="telem-field"><div class="telem-label">Yaw</div><div class="telem-value" id="t-yaw">---</div><div class="telem-unit">°</div></div>
+    <div class="telem-field"><div class="telem-label">Separation</div><div class="telem-value" id="t-sep-status">---</div><div class="telem-unit">status</div></div>
+    <div class="telem-field"><div class="telem-label">Parachute</div><div class="telem-value" id="t-chute-status">---</div><div class="telem-unit">status</div></div>
+    <div class="telem-field"><div class="telem-label">Int. Temp</div><div class="telem-value" id="t-int-temp">---</div><div class="telem-unit">°C</div></div>
+    <div class="telem-field" style="grid-column:1/-1;"><div class="telem-label">Signal Strength</div><div class="telem-value" id="t-signal">---</div><div class="telem-unit">dBm</div></div>
+  </div>
+</section>
 
-  <!-- ─── ERROR CODE SYSTEM ─────────────────────────────────────────── -->
-  <section id="section-error-codes" aria-label="Error Code System" aria-live="polite">
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:var(--gap-md);">
-      <div class="panel-title" style="border:none;padding:0;margin:0;">MISSION STATUS — ERROR CODE SYSTEM</div>
-    </div>
-    <div style="display:flex;align-items:center;gap:var(--gap-xl);flex-wrap:wrap;">
-      <div id="error-code-display">
-        <div class="error-code-label" style="margin-bottom:8px;">FAULT CODE</div>
-        <div id="error-digits">
-          <div class="error-digit nominal" id="digit-1">
-            0<div class="digit-label">D1·DESCENT</div>
-          </div>
-          <div class="error-digit nominal" id="digit-2">
-            0<div class="digit-label">D2·GPS</div>
-          </div>
-          <div class="error-digit nominal" id="digit-3">
-            0<div class="digit-label">D3·SEPARATION</div>
-          </div>
-          <div class="error-digit nominal" id="digit-4">
-            0<div class="digit-label">D4·PARACHUTE</div>
-          </div>
-        </div>
-      </div>
-      <div id="error-status-text">
-        <div id="error-msg" style="margin-bottom:8px;">All systems nominal — No faults detected</div>
-        <div id="error-badges" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
-      </div>
-      <div id="error-descriptions">
-        <div class="digit-desc">
-          <span>D1 — Descent Rate</span>
-          <span style="color:var(--text-sec)">0: 8–10 m/s (OK)</span>
-          <span style="color:var(--text-sec)">1: Outside range</span>
-        </div>
-        <div class="digit-desc">
-          <span>D2 — GPS</span>
-          <span style="color:var(--text-sec)">0: GPS valid</span>
-          <span style="color:var(--text-sec)">1: No GPS fix</span>
-        </div>
-        <div class="digit-desc">
-          <span>D3 — Separation</span>
-          <span style="color:var(--text-sec)">0: Separated</span>
-          <span style="color:var(--text-sec)">1: Not separated</span>
-        </div>
-        <div class="digit-desc">
-          <span>D4 — Parachute</span>
-          <span style="color:var(--text-sec)">0: Inactive</span>
-          <span style="color:var(--text-sec)">1: Activated</span>
-        </div>
+<!-- ERROR CODE SYSTEM -->
+<section id="section-error-codes" aria-label="Error Code System" aria-live="polite">
+  <div style="display:flex;gap:12px;align-items:center;padding-bottom:8px;border-bottom:1px solid var(--border);margin-bottom:4px;flex-wrap:wrap;">
+    <div style="font-size:9px;font-weight:700;color:var(--text-3);letter-spacing:1.5px;text-transform:uppercase;display:flex;align-items:center;gap:5px;"><div class="panel-dot red"></div>FAULT MONITORING — ERROR CODE SYSTEM</div>
+  </div>
+  <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;">
+    <div id="error-code-display">
+      <div class="error-code-label" style="margin-bottom:10px;">FAULT CODE</div>
+      <div id="error-digits">
+        <div class="error-digit nominal" id="digit-1">0<div class="digit-label">D1·DESCENT</div></div>
+        <div class="error-digit nominal" id="digit-2">0<div class="digit-label">D2·GPS</div></div>
+        <div class="error-digit nominal" id="digit-3">0<div class="digit-label">D3·SEPARATION</div></div>
+        <div class="error-digit nominal" id="digit-4">0<div class="digit-label">D4·PARACHUTE</div></div>
       </div>
     </div>
-  </section>
+    <div id="error-status-text">
+      <div id="error-msg" style="margin-bottom:6px;">All systems nominal — No faults detected</div>
+      <div id="error-badges"></div>
+    </div>
+    <div id="error-descriptions">
+      <div class="digit-desc"><span>D1 — Descent Rate</span><span>0: 8–10 m/s (OK)</span><span>1: Outside range</span></div>
+      <div class="digit-desc"><span>D2 — GPS</span><span>0: GPS valid</span><span>1: No fix</span></div>
+      <div class="digit-desc"><span>D3 — Separation</span><span>0: Separated</span><span>1: Not separated</span></div>
+      <div class="digit-desc"><span>D4 — Parachute</span><span>0: Inactive</span><span>1: Activated</span></div>
+    </div>
+  </div>
+</section>
 
-  <!-- ─── REAL-TIME GRAPHS ───────────────────────────────────────────── -->
-  <section id="section-graphs" class="panel" aria-label="Real-Time Graphs">
-    <div class="panel-title">REAL-TIME TELEMETRY GRAPHS</div>
-    <div id="graphs-grid">
-      <div class="graph-card">
-        <div class="graph-card-title">Altitude (m)</div>
-        <div class="graph-canvas-wrap"><canvas id="chart-altitude"></canvas></div>
-      </div>
-      <div class="graph-card">
-        <div class="graph-card-title">Pressure (hPa)</div>
-        <div class="graph-canvas-wrap"><canvas id="chart-pressure"></canvas></div>
-      </div>
-      <div class="graph-card">
-        <div class="graph-card-title">Temperature (°C)</div>
-        <div class="graph-canvas-wrap"><canvas id="chart-temperature"></canvas></div>
-      </div>
-      <div class="graph-card">
-        <div class="graph-card-title">Descent Rate (m/s)</div>
-        <div class="graph-canvas-wrap"><canvas id="chart-descent-rate"></canvas></div>
-      </div>
-      <div class="graph-card">
-        <div class="graph-card-title">Battery Voltage (V)</div>
-        <div class="graph-canvas-wrap"><canvas id="chart-battery"></canvas></div>
-      </div>
-    </div>
-  </section>
+<!-- REAL-TIME GRAPHS -->
+<section id="section-graphs" class="panel" aria-label="Real-Time Graphs">
+  <div class="panel-title"><div class="panel-dot"></div>REAL-TIME TELEMETRY GRAPHS</div>
+  <div id="graphs-grid">
+    <div class="graph-card"><div class="graph-card-title">Altitude (m)</div><div class="graph-canvas-wrap"><canvas id="chart-altitude"></canvas></div></div>
+    <div class="graph-card"><div class="graph-card-title">Pressure (hPa)</div><div class="graph-canvas-wrap"><canvas id="chart-pressure"></canvas></div></div>
+    <div class="graph-card"><div class="graph-card-title">Temperature (°C)</div><div class="graph-canvas-wrap"><canvas id="chart-temperature"></canvas></div></div>
+    <div class="graph-card"><div class="graph-card-title">Descent Rate (m/s)</div><div class="graph-canvas-wrap"><canvas id="chart-descent-rate"></canvas></div></div>
+    <div class="graph-card"><div class="graph-card-title">Battery Voltage (V)</div><div class="graph-canvas-wrap"><canvas id="chart-battery"></canvas></div></div>
+  </div>
+</section>
 
-  <!-- ─── TRACKING MAP ───────────────────────────────────────────────── -->
-  <section id="section-map" class="panel" aria-label="GPS Tracking Map">
-    <div class="panel-title">GPS TRACKING MAP</div>
-    <div class="map-controls">
-      <button id="btn-clear-path" class="btn" style="font-size:0.68rem;padding:4px 10px;">
-        ✕ Clear Path
-      </button>
-      <div class="map-stat">Pts: <span id="map-point-count">0</span></div>
-      <div class="map-stat">Lat: <span id="map-lat-disp">—</span></div>
-      <div class="map-stat">Lon: <span id="map-lon-disp">—</span></div>
+<!-- GPS MAP -->
+<section id="section-map" class="panel" aria-label="GPS Tracking Map">
+  <div class="panel-title"><div class="panel-dot green"></div>GPS TRACKING MAP</div>
+  <div class="map-controls">
+    <button id="btn-clear-path" class="btn" style="font-size:10px;padding:3px 9px;">✕ Clear Path</button>
+    <div class="map-stat">Pts: <span id="map-point-count">0</span></div>
+    <div class="map-stat">Lat: <span id="map-lat-disp">—</span></div>
+    <div class="map-stat">Lon: <span id="map-lon-disp">—</span></div>
+  </div>
+  <div id="map-container">
+    <div id="tracking-map"></div>
+    <div id="gps-lost-overlay">
+      <div class="gps-lost-text">⚠ GPS SIGNAL LOST</div>
+      <div style="font-size:10px;color:var(--text-3);">No valid GPS fix — D2 = 1</div>
     </div>
-    <div id="map-container">
-      <div id="tracking-map"></div>
-      <div id="gps-lost-overlay">
-        <div class="gps-lost-text">⚠ GPS SIGNAL LOST</div>
-        <div style="font-size:0.75rem;color:var(--text-sec);">No valid GPS fix — Error Code D2 = 1</div>
-      </div>
-    </div>
-  </section>
+  </div>
+</section>
 
-  <!-- ─── ORIENTATION VISUALIZATION ─────────────────────────────────── -->
-  <section id="section-orientation" class="panel" aria-label="Orientation Visualization">
-    <div class="panel-title">ORIENTATION VISUALIZATION</div>
-    <div id="orientation-container">
-      <div id="threejs-canvas-wrap">
-        <canvas id="threejs-canvas" aria-label="3D orientation model"></canvas>
+<!-- ORIENTATION -->
+<section id="section-orientation" class="panel" aria-label="Orientation Visualization">
+  <div class="panel-title"><div class="panel-dot"></div>ORIENTATION VISUALIZATION</div>
+  <div id="orientation-container">
+    <div id="threejs-canvas-wrap"><canvas id="threejs-canvas" aria-label="3D orientation model"></canvas></div>
+    <div id="horizon-wrap">
+      <div>
+        <div style="font-size:9px;color:var(--text-3);margin-bottom:4px;text-align:center;letter-spacing:1px;text-transform:uppercase;">Artificial Horizon</div>
+        <canvas id="artificial-horizon" width="130" height="130" aria-label="Artificial horizon"></canvas>
       </div>
-      <div id="horizon-wrap">
-        <div>
-          <div style="font-size:0.62rem;color:var(--text-sec);margin-bottom:4px;text-align:center;letter-spacing:1px;">ARTIFICIAL HORIZON</div>
-          <canvas id="artificial-horizon" width="140" height="140" aria-label="Artificial horizon indicator"></canvas>
-        </div>
-        <div id="rpy-readouts">
-          <div class="rpy-field">
-            <div class="rpy-label">ROLL</div>
-            <div class="rpy-value" id="rpy-roll">0.0°</div>
-          </div>
-          <div class="rpy-field" style="border-left-color:var(--nominal);">
-            <div class="rpy-label">PITCH</div>
-            <div class="rpy-value" id="rpy-pitch" style="color:var(--nominal);">0.0°</div>
-          </div>
-          <div class="rpy-field" style="border-left-color:var(--warning);">
-            <div class="rpy-label">YAW</div>
-            <div class="rpy-value" id="rpy-yaw" style="color:var(--warning);">0.0°</div>
-          </div>
-        </div>
+      <div id="rpy-readouts">
+        <div class="rpy-field"><div class="rpy-label">Roll</div><div class="rpy-value" id="rpy-roll">0.0°</div></div>
+        <div class="rpy-field"><div class="rpy-label">Pitch</div><div class="rpy-value" id="rpy-pitch">0.0°</div></div>
+        <div class="rpy-field"><div class="rpy-label">Yaw</div><div class="rpy-value" id="rpy-yaw">0.0°</div></div>
       </div>
     </div>
-  </section>
+  </div>
+</section>
 
-  <!-- ─── LIVE VIDEO STREAM ──────────────────────────────────────────── -->
-  <section id="section-video" class="panel" aria-label="Live Video Stream">
-    <div class="panel-title">LIVE VIDEO STREAM</div>
-    <div id="video-container">
-      <div id="video-controls">
-        <select id="camera-select" class="ctrl-select" aria-label="Camera selection">
-          <option value="">-- Select Camera --</option>
-        </select>
-        <button id="btn-stream-start" class="btn" style="border-color:var(--nominal);color:var(--nominal);font-size:0.7rem;padding:4px 10px;">
-          ▶ START STREAM
-        </button>
-        <button id="btn-stream-stop" class="btn btn-stop" style="font-size:0.7rem;padding:4px 10px;">
-          ■ STOP
-        </button>
-        <div id="video-status" class="inactive">
-          <div class="video-dot"></div>
-          <span id="video-status-text">INACTIVE</span>
-        </div>
-      </div>
-      <div id="video-placeholder">
-        <div class="video-icon">📷</div>
-        <div>No camera stream active</div>
-        <div style="font-size:0.65rem;color:var(--text-sec);">Select a camera and press START STREAM</div>
-      </div>
-      <video id="live-video" autoplay muted playsinline style="display:none;" aria-label="Live camera feed"></video>
+<!-- VIDEO -->
+<section id="section-video" class="panel" aria-label="Live Video Stream">
+  <div class="panel-title"><div class="panel-dot amber"></div>LIVE VIDEO STREAM</div>
+  <div id="video-container">
+    <div id="video-controls">
+      <select id="camera-select" class="ctrl-sel" aria-label="Camera selection">
+        <option value="">-- Select Camera --</option>
+      </select>
+      <button id="btn-stream-start" class="btn btn-start" style="font-size:10px;padding:3px 9px;">▶ START</button>
+      <button id="btn-stream-stop" class="btn btn-stop" style="font-size:10px;padding:3px 9px;">■ STOP</button>
+      <div id="video-status" class="inactive"><div class="video-dot"></div><span id="video-status-text">INACTIVE</span></div>
     </div>
-  </section>
+    <div id="video-placeholder"><div class="video-icon">📷</div><div>No camera stream active</div><div style="font-size:9px;color:var(--text-3);">Select a camera and press START</div></div>
+    <video id="live-video" autoplay muted playsinline style="display:none;" aria-label="Live camera feed"></video>
+  </div>
+</section>
 
 </main>
 
-<!-- ═══ MODAL OVERLAY ════════════════════════════════════════════════════ -->
+<!-- MODAL -->
 <div id="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-title">
   <div class="modal-box">
     <div class="modal-title" id="modal-title">⚠ CRITICAL COMMAND</div>
@@ -850,9 +627,33 @@ select.ctrl-select:focus{outline:none;border-color:var(--accent);}
     </div>
   </div>
 </div>
+<div id="toast-container" aria-live="polite"></div>
 
-<!-- ═══ TOAST CONTAINER ══════════════════════════════════════════════════ -->
-<div id="toast-container" aria-live="polite" aria-atomic="false"></div>
+<script>
+// ── MISSION PHASE BAR (UI only — operator advances phases manually or auto on events) ──
+const PHASE_IDS = ['phase-prelaunach','phase-ascent','phase-descent','phase-separation','phase-recovery'];
+let currentPhaseIdx = 0;
+function setMissionPhase(idx) {
+  currentPhaseIdx = idx;
+  PHASE_IDS.forEach((id, i) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.className = 'phase-label' + (i < idx ? ' done' : i === idx ? ' active' : '');
+  });
+}
+// Click to advance phase
+PHASE_IDS.forEach((id, i) => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('click', () => setMissionPhase(i));
+});
+// Auto-advance phase on telemetry events (triggered from main JS)
+window.autoAdvancePhase = function(parsed) {
+  if (currentPhaseIdx === 0 && parsed.altitude > 10) setMissionPhase(1);
+  if (currentPhaseIdx === 1 && parsed.descentRate > 0.5) setMissionPhase(2);
+  if (currentPhaseIdx === 2 && parsed.sepStatus === 1) setMissionPhase(3);
+  if (currentPhaseIdx === 3 && parsed.altitude < 20) setMissionPhase(4);
+};
+</script>
 <script>
 'use strict';
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1030,6 +831,7 @@ function processPacket(rawLine) {
   updateErrorCodes(parsed);
   updateMap(parsed);
   updateOrientation(parsed);
+  if (window.autoAdvancePhase) window.autoAdvancePhase(parsed);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
