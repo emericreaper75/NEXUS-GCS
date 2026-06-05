@@ -672,11 +672,6 @@ const MAP_DEFAULT_ZOOM = 14;
 
 // ── STATE ────────────────────────────────────────────────────────────────────
 let telemetryLog = [];             // In-memory telemetry log array
-let isStreaming = false;
-let serialPort = null;
-let serialReader = null;
-let wsConnection = null;
-let serialBuffer = '';
 let missionStartTime = null;       // Date.now() at mission start
 let clockInterval = null;
 let cmdTimeoutHandle = null;
@@ -1208,141 +1203,193 @@ function drawArtificialHorizon(roll, pitch) {
 </script>
 <script>
 // ═══════════════════════════════════════════════════════════════════════════
-// SECTION: WEB SERIAL API
+// SECTION: CONNECTION LAYER
 // ═══════════════════════════════════════════════════════════════════════════
-async function startSerial() {
-  if (!('serial' in navigator)) {
-    showToast('Web Serial API not available. Use Chrome/Edge on HTTPS or localhost.', 'error', 6000);
-    return;
-  }
-  try {
-    const baud = parseInt(document.getElementById('baud-select').value);
-    serialPort = await navigator.serial.requestPort();
-    await serialPort.open({ baudRate: baud });
-    isStreaming = true;
-    updateConnectionUI(true);
-    showToast(`Serial opened @ ${baud} baud`, 'success');
-    readSerialLoop();
-  } catch (e) {
-    console.error('[GCS] Serial open error:', e);
-    showToast('Serial connection failed: ' + e.message, 'error');
-  }
-}
-
-async function readSerialLoop() {
-  const decoder = new TextDecoder();
-  serialBuffer = '';
-  try {
-    while (serialPort && serialPort.readable && isStreaming) {
-      serialReader = serialPort.readable.getReader();
+const ConnectionLayer = {
+  mode: 'serial',
+  isStreaming: false,
+  
+  WebSerial: {
+    port: null,
+    reader: null,
+    buffer: '',
+    
+    async connect(baud) {
+      if (!('serial' in navigator)) {
+        throw new Error('Web Serial API not available. Use Chrome/Edge on HTTPS or localhost.');
+      }
+      this.port = await navigator.serial.requestPort();
+      await this.port.open({ baudRate: baud });
+      this.readLoop();
+    },
+    
+    async readLoop() {
+      const decoder = new TextDecoder();
+      this.buffer = '';
       try {
-        while (true) {
-          const { value, done } = await serialReader.read();
-          if (done) break;
-          serialBuffer += decoder.decode(value, { stream: true });
-          let nl;
-          while ((nl = serialBuffer.indexOf('\n')) !== -1) {
-            const line = serialBuffer.substring(0, nl);
-            serialBuffer = serialBuffer.substring(nl + 1);
-            if (line.trim()) processPacket(line);
+        while (this.port && this.port.readable && ConnectionLayer.isStreaming) {
+          this.reader = this.port.readable.getReader();
+          try {
+            while (true) {
+              const { value, done } = await this.reader.read();
+              if (done) break;
+              this.buffer += decoder.decode(value, { stream: true });
+              let nl;
+              while ((nl = this.buffer.indexOf('\n')) !== -1) {
+                const line = this.buffer.substring(0, nl);
+                this.buffer = this.buffer.substring(nl + 1);
+                if (line.trim()) processPacket(line);
+              }
+            }
+          } finally {
+            this.reader.releaseLock();
+            this.reader = null;
           }
         }
-      } finally {
-        serialReader.releaseLock();
-        serialReader = null;
+      } catch (e) {
+        if (ConnectionLayer.isStreaming) {
+          console.error('[GCS] Serial read error:', e);
+          showToast('Serial disconnected: ' + e.message, 'error');
+          ConnectionLayer.disconnect();
+        }
+      }
+    },
+    
+    async disconnect() {
+      try {
+        if (this.reader) { await this.reader.cancel(); this.reader = null; }
+        if (this.port) { await this.port.close(); this.port = null; }
+      } catch (e) { console.warn('[GCS] Serial close:', e); }
+    },
+    
+    async send(cmdString) {
+      if (this.port && this.port.writable) {
+        const writer = this.port.writable.getWriter();
+        const encoder = new TextEncoder();
+        await writer.write(encoder.encode(cmdString + '\n'));
+        writer.releaseLock();
+      } else {
+        throw new Error('Serial port not writable');
       }
     }
-  } catch (e) {
-    if (isStreaming) {
-      console.error('[GCS] Serial read error:', e);
-      showToast('Serial disconnected: ' + e.message, 'error');
-      stopStreaming();
-    }
-  }
-}
-
-async function stopSerial() {
-  isStreaming = false;
-  try {
-    if (serialReader) { await serialReader.cancel(); serialReader = null; }
-    if (serialPort) { await serialPort.close(); serialPort = null; }
-  } catch (e) { console.warn('[GCS] Serial close:', e); }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// SECTION: WEBSOCKET
-// ═══════════════════════════════════════════════════════════════════════════
-function startWebSocket() {
-  const url = document.getElementById('ws-url-input').value.trim() || 'ws://localhost:8080';
-  try {
-    wsConnection = new WebSocket(url);
-    wsConnection.onopen = () => {
-      isStreaming = true;
-      updateConnectionUI(true);
-      showToast('WebSocket connected: ' + url, 'success');
-    };
-    wsConnection.onmessage = (e) => {
-      const lines = e.data.split('\n');
-      lines.forEach(l => { if (l.trim()) processPacket(l); });
-    };
-    wsConnection.onerror = (e) => {
-      showToast('WebSocket error — check URL and server', 'error');
-      stopStreaming();
-    };
-    wsConnection.onclose = () => {
-      if (isStreaming) {
-        showToast('WebSocket connection closed', 'warning');
-        stopStreaming();
+  },
+  
+  WebSocketClient: {
+    ws: null,
+    
+    connect(url) {
+      return new Promise((resolve, reject) => {
+        try {
+          this.ws = new WebSocket(url);
+          this.ws.onopen = () => resolve();
+          this.ws.onmessage = (e) => {
+            const lines = e.data.split('\n');
+            lines.forEach(l => { if (l.trim()) processPacket(l); });
+          };
+          this.ws.onerror = (e) => {
+            if (!ConnectionLayer.isStreaming) reject(new Error('WebSocket connection error'));
+            else {
+              showToast('WebSocket error — check URL and server', 'error');
+              ConnectionLayer.disconnect();
+            }
+          };
+          this.ws.onclose = () => {
+            if (ConnectionLayer.isStreaming) {
+              showToast('WebSocket connection closed', 'warning');
+              ConnectionLayer.disconnect();
+            }
+          };
+        } catch (e) {
+          reject(e);
+        }
+      });
+    },
+    
+    disconnect() {
+      if (this.ws) {
+        this.ws.close();
+        this.ws = null;
       }
-    };
-  } catch (e) {
-    showToast('WebSocket failed: ' + e.message, 'error');
-  }
-}
-
-function stopWebSocket() {
-  if (wsConnection) {
-    wsConnection.close();
-    wsConnection = null;
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// SECTION: SEND COMMAND
-// ═══════════════════════════════════════════════════════════════════════════
-async function sendCommand(cmdString, displayName) {
-  const encoder = new TextEncoder();
-  updateCmdStatus(displayName, 'PENDING', 'status-pending');
-
-  if (cmdTimeoutHandle) clearTimeout(cmdTimeoutHandle);
-  cmdTimeoutHandle = setTimeout(() => {
-    updateCmdStatus(displayName, 'TIMEOUT', 'status-timeout');
-    showToast('Command timeout: no ACK received', 'error');
-  }, CMD_TIMEOUT_MS);
-
-  const mode = document.getElementById('conn-mode-select').value;
-  try {
-    if (mode === 'serial' && serialPort && serialPort.writable) {
-      const writer = serialPort.writable.getWriter();
-      await writer.write(encoder.encode(cmdString + '\n'));
-      writer.releaseLock();
-      updateCmdStatus(displayName, 'SENT', 'status-sent');
-      showToast('Command sent: ' + cmdString, 'success');
-    } else if (mode === 'websocket' && wsConnection && wsConnection.readyState === WebSocket.OPEN) {
-      wsConnection.send(cmdString + '\n');
-      updateCmdStatus(displayName, 'SENT', 'status-sent');
-      showToast('Command sent: ' + cmdString, 'success');
+    },
+    
+    send(cmdString) {
+      if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+        this.ws.send(cmdString + '\n');
+      } else {
+        throw new Error('WebSocket not connected');
+      }
+    }
+  },
+  
+  async connect() {
+    if (this.isStreaming) { showToast('Already streaming', 'warning'); return; }
+    
+    this.mode = document.getElementById('conn-mode-select').value;
+    try {
+      if (this.mode === 'serial') {
+        const baud = parseInt(document.getElementById('baud-select').value);
+        await this.WebSerial.connect(baud);
+        showToast(`Serial opened @ ${baud} baud`, 'success');
+      } else {
+        const url = document.getElementById('ws-url-input').value.trim() || 'ws://localhost:8080';
+        await this.WebSocketClient.connect(url);
+        showToast('WebSocket connected: ' + url, 'success');
+      }
+      this.isStreaming = true;
+      this.updateUI(true);
+      if (!missionStartTime) missionStartTime = Date.now();
+      startClock();
+    } catch (e) {
+      console.error('[GCS] Connection error:', e);
+      showToast('Connection failed: ' + e.message, 'error');
+    }
+  },
+  
+  async disconnect() {
+    this.isStreaming = false;
+    if (this.mode === 'serial') {
+      await this.WebSerial.disconnect();
     } else {
-      updateCmdStatus(displayName, 'NO CONNECTION', 'status-timeout');
-      showToast('No active connection to send command', 'error');
+      this.WebSocketClient.disconnect();
+    }
+    this.updateUI(false);
+    stopClock();
+    showToast('Telemetry stopped', 'info');
+  },
+  
+  async sendCommand(cmdString, displayName) {
+    updateCmdStatus(displayName, 'PENDING', 'status-pending');
+
+    if (cmdTimeoutHandle) clearTimeout(cmdTimeoutHandle);
+    cmdTimeoutHandle = setTimeout(() => {
+      updateCmdStatus(displayName, 'TIMEOUT', 'status-timeout');
+      showToast('Command timeout: no ACK received', 'error');
+    }, CMD_TIMEOUT_MS);
+
+    try {
+      if (this.mode === 'serial') {
+        await this.WebSerial.send(cmdString);
+      } else if (this.mode === 'websocket') {
+        this.WebSocketClient.send(cmdString);
+      }
+      updateCmdStatus(displayName, 'SENT', 'status-sent');
+      showToast('Command sent: ' + cmdString, 'success');
+    } catch (e) {
+      updateCmdStatus(displayName, 'FAILED', 'status-timeout');
+      showToast('Command failed: ' + e.message, 'error');
       clearTimeout(cmdTimeoutHandle);
     }
-  } catch (e) {
-    updateCmdStatus(displayName, 'FAILED', 'status-timeout');
-    showToast('Command failed: ' + e.message, 'error');
-    clearTimeout(cmdTimeoutHandle);
+  },
+
+  updateUI(connected) {
+    const dot  = document.getElementById('conn-dot');
+    const text = document.getElementById('conn-text');
+    const btn  = document.getElementById('btn-start');
+    dot.className  = connected ? 'connected' : '';
+    text.textContent = connected ? 'ONLINE' : 'OFFLINE';
+    btn.classList.toggle('active', connected);
   }
-}
+};
 
 function updateCmdStatus(name, status, cls) {
   const now = new Date();
@@ -1381,37 +1428,6 @@ function rebindModalCancel() {
   document.getElementById('modal-cancel').addEventListener('click', () => {
     document.getElementById('modal-overlay').classList.remove('visible');
   }, { once: true });
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// SECTION: STREAMING CONTROL
-// ═══════════════════════════════════════════════════════════════════════════
-function startStreaming() {
-  if (isStreaming) { showToast('Already streaming', 'warning'); return; }
-  if (!missionStartTime) missionStartTime = Date.now();
-  startClock();
-  const mode = document.getElementById('conn-mode-select').value;
-  if (mode === 'serial') startSerial();
-  else startWebSocket();
-}
-
-async function stopStreaming() {
-  isStreaming = false;
-  const mode = document.getElementById('conn-mode-select').value;
-  if (mode === 'serial') await stopSerial();
-  else stopWebSocket();
-  updateConnectionUI(false);
-  stopClock();
-  showToast('Telemetry stopped', 'info');
-}
-
-function updateConnectionUI(connected) {
-  const dot  = document.getElementById('conn-dot');
-  const text = document.getElementById('conn-text');
-  const btn  = document.getElementById('btn-start');
-  dot.className  = connected ? 'connected' : '';
-  text.textContent = connected ? 'ONLINE' : 'OFFLINE';
-  btn.classList.toggle('active', connected);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1595,8 +1611,8 @@ document.addEventListener('DOMContentLoaded', () => {
   rebindModalCancel();
 
   // ── TOP BAR BUTTONS ──────────────────────────────────────────────────
-  document.getElementById('btn-start').addEventListener('click', startStreaming);
-  document.getElementById('btn-stop').addEventListener('click', stopStreaming);
+  document.getElementById('btn-start').addEventListener('click', () => ConnectionLayer.connect());
+  document.getElementById('btn-stop').addEventListener('click', () => ConnectionLayer.disconnect());
   document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
   document.getElementById('btn-export-graph').addEventListener('click', exportGraphs);
   document.getElementById('btn-sync-time').addEventListener('click', syncPcTime);
@@ -1614,7 +1630,7 @@ document.addEventListener('DOMContentLoaded', () => {
     showModal(
       'MANUAL SEPARATION',
       '<p>You are about to send <span class="modal-cmd">CMD_MANUAL_SEP</span> to the CanSat.</p><p style="color:var(--warning);margin-top:8px;">This will trigger physical payload separation. Confirm only if intended.</p>',
-      () => sendCommand('CMD_MANUAL_SEP', 'MANUAL SEP')
+      () => ConnectionLayer.sendCommand('CMD_MANUAL_SEP', 'MANUAL SEP')
     );
   });
 
@@ -1624,7 +1640,7 @@ document.addEventListener('DOMContentLoaded', () => {
       '<p>You are about to send <span class="modal-cmd">CMD_EMERGENCY_CHUTE</span>.</p><p style="color:var(--fault);margin-top:8px;"><strong>⚠ IRREVERSIBLE ACTION.</strong> Emergency parachute will deploy immediately. This cannot be undone.</p>',
       () => {
         emergencyChuteActive = true;
-        sendCommand('CMD_EMERGENCY_CHUTE', 'EMERGENCY CHUTE');
+        ConnectionLayer.sendCommand('CMD_EMERGENCY_CHUTE', 'EMERGENCY CHUTE');
       }
     );
   });
@@ -1634,7 +1650,7 @@ document.addEventListener('DOMContentLoaded', () => {
     showModal(
       'REDUNDANT ACTIVATION',
       '<p>You are about to send <span class="modal-cmd">CMD_REDUNDANT</span>.</p><p style="color:var(--warning);margin-top:8px;">This activates the redundant backup subsystem. Confirm if intended.</p>',
-      () => sendCommand('CMD_REDUNDANT', 'REDUNDANT ACT')
+      () => ConnectionLayer.sendCommand('CMD_REDUNDANT', 'REDUNDANT ACT')
     );
   });
 
