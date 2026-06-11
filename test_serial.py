@@ -56,9 +56,10 @@ FIELD_NAMES = [
 ]
 
 # ─── SHARED STATE ─────────────────────────────────────────────────────────────
-ws_clients = set()          # Connected WebSocket clients
-latest_packet = None        # Most recent valid packet string
-packet_queue = asyncio.Queue() if WEBSOCKETS_AVAILABLE else None
+ws_clients = set()
+latest_packet = None
+packet_queue = None
+ws_loop = None
 
 # ─── UTILITY: List available serial ports ────────────────────────────────────
 def list_ports():
@@ -167,6 +168,10 @@ def read_serial(port: str, baud: int, ws_relay: bool):
             if not line:
                 continue
 
+            if "$" in line and not line.startswith("$"):
+                idx = line.find("$")
+                line = line[idx:]
+
             # Parse and validate
             parsed = parse_packet(line)
             if parsed is None:
@@ -186,9 +191,10 @@ def read_serial(port: str, baud: int, ws_relay: bool):
                   f"RPY:{parsed['ROLL']:.1f}°/{parsed['PITCH']:.1f}°/{parsed['YAW']:.1f}°")
 
             # Push to WebSocket queue if relay mode enabled
-            if ws_relay and WEBSOCKETS_AVAILABLE and packet_queue:
+            if ws_relay and WEBSOCKETS_AVAILABLE and packet_queue and ws_loop:
                 asyncio.run_coroutine_threadsafe(
-                    packet_queue.put(line), asyncio.get_event_loop()
+                    packet_queue.put(line),
+                    ws_loop
                 )
             latest_packet = line
 
@@ -228,14 +234,35 @@ async def ws_broadcaster():
                     await ws.send(packet)
                 except websockets.exceptions.ConnectionClosed:
                     disconnected.add(ws)
-            ws_clients -= disconnected
-
+            for ws in disconnected:
+                ws_clients.discard(ws)
+                
 async def run_ws_server():
-    """Start the WebSocket server and broadcaster."""
+    global ws_loop
+    global packet_queue
+
+    ws_loop = asyncio.get_running_loop()
+
+    if packet_queue is None:
+        packet_queue = asyncio.Queue()
+
     print(f"[WS] Starting relay server on ws://{WS_HOST}:{WS_PORT}")
-    server = await websockets.serve(ws_handler, WS_HOST, WS_PORT)
-    print(f"[WS] Server running. Point GCS WebSocket mode to: ws://{WS_HOST}:{WS_PORT}")
-    await asyncio.gather(ws_broadcaster(), server.wait_closed())
+
+    server = await websockets.serve(
+        ws_handler,
+        WS_HOST,
+        WS_PORT
+    )
+
+    print(
+        f"[WS] Server running. Point GCS WebSocket mode to: "
+        f"ws://{WS_HOST}:{WS_PORT}"
+    )
+
+    await asyncio.gather(
+        ws_broadcaster(),
+        server.wait_closed()
+    )
 
 # ─── MAIN ─────────────────────────────────────────────────────────────────────
 def main():
@@ -273,12 +300,15 @@ def main():
 
     if args.ws_relay:
         # Run WebSocket server on event loop; serial reading on a thread
-        loop = asyncio.get_event_loop()
         serial_thread = threading.Thread(
-            target=read_serial, args=(args.port, args.baud, True), daemon=True
+            target=read_serial,
+            args=(args.port, args.baud, True),
+            daemon=True
         )
+
         serial_thread.start()
-        loop.run_until_complete(run_ws_server())
+
+        asyncio.run(run_ws_server())
     else:
         # Serial only
         read_serial(args.port, args.baud, False)
